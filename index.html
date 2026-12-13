@@ -1,0 +1,1685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Read the Road</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Hind:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quick, friendly phone game for riders, calm enough for a study session
+   IDEA: the view over a scooter's handlebars on an Indian two-lane road
+   PICTURE: live canvas road scene with the sign on its pole; SVG explainer clips after each answer
+   COLOUR and TYPE: white by day, asphalt at night, road-sign red accent; Baloo 2 titles, Hind text
+   LAYOUT: one 560px column: HUD, stage, timer, answer panel; same order on every screen */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14161a);--ink:light-dark(#1b1d21,#eef0f3);--mute:light-dark(#596070,#a3a9b5);--line:light-dark(#e2e5ea,#2d3139);--card:light-dark(#f4f5f7,#1e2127);--red:#d42a2a;--ok:light-dark(#1d8048,#45c47a);--bad:light-dark(#c62828,#ff7070);--okbg:light-dark(#e7f5ed,#15301f);--badbg:light-dark(#fdecec,#3a1d1f);--map:light-dark(#e3eddb,#1b261f);--mapRoad:light-dark(#8a9098,#3c4149)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+button{-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Hind,system-ui,sans-serif;overflow-x:clip}
+.app{max-width:560px;margin:0 auto;padding:12px 14px 32px}
+.hud{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:2px 0 10px;font-weight:600}
+.brand{font:800 21px/1 'Baloo 2',sans-serif;margin-right:auto;display:flex;align-items:center;gap:8px;padding-top:3px}
+.brand svg{width:26px;height:26px;margin-top:-3px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.chip.hot{background:var(--red);border-color:var(--red);color:#fff}
+.stage{position:relative;aspect-ratio:4/3;border-radius:18px;overflow:hidden;background:#2b2f36;box-shadow:0 12px 30px -16px rgba(0,0,0,.5)}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.anim{position:absolute;inset:0;display:none;place-items:center;background:light-dark(rgba(255,255,255,.92),rgba(20,22,26,.92))}
+.anim.on{display:grid}
+.anim svg{width:94%;height:auto;max-height:94%}
+.timer{height:8px;border-radius:99px;background:var(--line);margin:10px 0 0;overflow:hidden}
+.timer i{display:block;height:100%;background:var(--ink);border-radius:inherit;transform-origin:left center}
+.timer i.low{background:var(--red)}
+.panel{display:none;padding-top:14px}
+.rvl{list-style:none;margin:6px 0 14px;padding:0}.rvl li{padding:8px 10px;margin:6px 0;border-radius:10px;border:1px solid var(--line,#ccc);font-size:14px}.rvl li.rok{border-color:var(--ok);background:var(--okbg)}.rvl .rs{font-size:13px;opacity:.85;margin-top:4px}
+.panel.on{display:block}
+h1{font:800 clamp(32px,8vw,44px)/1.05 'Baloo 2',sans-serif;margin:4px 0 6px;text-wrap:balance}
+h2{font:800 30px/1.1 'Baloo 2',sans-serif;margin:2px 0 10px}
+h3{font:700 20px/1.2 'Baloo 2',sans-serif;margin:22px 0 4px}
+.lead{color:var(--mute);margin:0 0 16px;font-size:17px}
+label{display:block;font-weight:600;font-size:15px;margin:0 0 6px}
+label span{font-weight:400;color:var(--mute)}label span:first-child{font-weight:600;color:inherit}.tick span{color:var(--ink);font-weight:500}
+input{width:100%;font:16px Hind,sans-serif;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:46px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.levels{display:grid;gap:8px;margin:14px 0}
+.group{font-weight:600;font-size:14px;color:var(--mute);margin:8px 0 -2px}
+.snote{margin:0;padding:9px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:14px;line-height:1.4;color:var(--ink)}
+.lv{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:10px 14px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;cursor:pointer;min-height:64px}
+.lv[aria-pressed=true]{border-color:var(--red)}
+.lv .n{font:800 20px/1 'Baloo 2',sans-serif;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;border:3px solid var(--red);background:var(--bg);flex:none;padding-top:3px}
+.lv .t{font-weight:600;display:block;line-height:1.3}
+.lv .d{color:var(--mute);font-size:14px;display:block;line-height:1.35}
+.lv .best{margin-left:auto;font-size:13px;color:var(--mute);white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 18px;border-radius:14px;border:0;font:600 16px Hind,sans-serif;cursor:pointer;background:var(--red);color:#fff}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.wide{width:100%}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.row .btn{flex:1 1 150px}
+.small{font-size:13px;color:var(--mute);margin:12px 0 0;line-height:1.45}
+.linkbtn{background:none;border:0;color:var(--mute);text-decoration:underline;font:inherit;font-size:14px;padding:8px 0;cursor:pointer;min-height:44px}
+.q{font:700 21px/1.2 'Baloo 2',sans-serif;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.q span{font:500 14px Hind,sans-serif;color:var(--mute)}
+.situ{font-size:18px;line-height:1.4;margin:0 0 10px;background:var(--card);border-radius:12px;padding:10px 12px}
+.opts{display:grid;gap:8px}
+.opts.signs{grid-template-columns:repeat(2,minmax(0,1fr))}
+.opt{width:100%;min-height:52px;padding:10px 14px;text-align:left;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:500 17px/1.3 Hind,sans-serif;cursor:pointer;touch-action:manipulation;display:flex;gap:10px;align-items:center}
+.opt kbd{font:600 13px Hind,sans-serif;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 6px;flex:none}
+.opt.sgn{position:relative;justify-content:center;padding:12px;min-height:118px;background:light-dark(#f4f5f7,#e9ebee)}
+.opt.sgn svg{width:min(30vw,108px);height:auto}
+.opt.sgn kbd{position:absolute;top:8px;left:8px;background:#fff;color:#596070}
+.opt.right{border-color:var(--ok);background:var(--okbg)}
+.opt.wrong{border-color:var(--bad);background:var(--badbg)}
+.opt:disabled{cursor:default;color:var(--ink)}
+.wait{color:var(--mute);min-height:52px;display:flex;align-items:center;margin:0;font-size:17px}
+.verdict{font:800 27px/1.1 'Baloo 2',sans-serif;margin:0}
+.verdict.ok{color:var(--ok)}.verdict.no{color:var(--bad)}
+.signline{display:flex;gap:12px;align-items:center;margin:10px 0 6px}
+.signline svg{width:56px;height:56px;flex:none}
+.signline b{font-size:18px;display:block;line-height:1.25}
+.signline small{color:var(--mute);font-size:13px}
+.tip{background:var(--card);border-radius:12px;padding:10px 12px;margin:10px 0 0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 14px}
+.stat{background:var(--card);border-radius:14px;padding:10px 12px}
+.stat b{display:block;font:800 clamp(22px,6vw,30px)/1.15 'Baloo 2',sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stat span{font-size:13px;color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:middle;line-height:1.3}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sg{display:flex;align-items:center;gap:8px}
+.sg svg{width:28px;height:28px;flex:none}
+.tag{font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 5px;white-space:nowrap}
+.dc{white-space:normal;line-height:1.5}
+.res-ok{color:var(--ok);font-weight:600}.res-no{color:var(--bad);font-weight:600}
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px 6px;margin:10px 0 0}
+.bd{background:none;border:0;padding:4px 2px;color:var(--ink);font:500 13px/1.25 Hind,sans-serif;text-align:center;cursor:pointer;min-height:44px}
+.bd i{display:grid;place-items:center;width:48px;height:48px;margin:0 auto 5px;border-radius:50%;background:var(--red);color:#fff;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.bd i svg{width:24px;height:24px}
+.bd.off{color:var(--mute)}.bd.off i{background:var(--card);border:2px solid var(--line);color:var(--mute);box-shadow:none}
+.bd[aria-pressed=true] i{outline:3px solid var(--ink);outline-offset:3px}
+.bd[aria-pressed=true]{font-weight:600;color:var(--ink)}
+.bdinfo{font-size:15px;color:var(--mute);margin:12px 0 0;background:var(--card);border-radius:12px;padding:10px 12px;min-height:44px}
+.bdinfo b{color:var(--ink)}
+.newb{background:var(--okbg);border-radius:14px;padding:10px 12px 4px;margin:0 0 14px}
+.newb b{font-size:15px}
+.confirm{background:var(--card);border-radius:14px;padding:12px;margin-top:10px}
+textarea{width:100%;min-height:130px;font:13px/1.4 ui-monospace,Menlo,monospace;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;margin-top:8px}
+.msg{font-size:14px;color:var(--mute);min-height:1.4em;margin:8px 0 0}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card);margin:2px 0 10px}
+.lang button{border:0;background:none;color:var(--mute);font:600 15px Hind,sans-serif;padding:6px 14px;border-radius:999px;cursor:pointer;min-height:38px}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:3px;background:var(--card)}
+.seg button{border:0;background:none;color:var(--mute);font:600 15px Hind,sans-serif;padding:6px 14px;border-radius:999px;cursor:pointer;min-height:38px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ridepick{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:8px 0 0}
+.swatches{display:flex;flex-wrap:wrap;gap:8px}
+.sw{position:relative;width:40px;height:40px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0;box-shadow:inset 0 -5px 0 rgba(0,0,0,.18)}
+.sw[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+.sw.lockd{opacity:.45;cursor:not-allowed}
+.sw.lockd::after{content:'';position:absolute;inset:0;margin:auto;width:16px;height:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='2.6' stroke-linecap='round'%3E%3Crect x='5' y='11' width='14' height='10' rx='2' fill='%23fff'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/contain no-repeat}
+.journey{overflow-x:auto;margin:8px -2px 0;padding-bottom:4px}
+.journey svg{display:block}
+.stop{cursor:pointer}.stop:focus-visible{outline:none}.stop:focus-visible circle:last-of-type{stroke:var(--ink)}
+.lv.locked{opacity:.6}
+.lv .lk{display:flex;align-items:center;gap:5px;margin-top:4px;font-size:13px;font-weight:600;color:var(--mute);line-height:1.3}.lv .lk svg{width:12px;height:12px;flex:none}
+.opt.picked{border-color:var(--ink)}
+.cbody{font-size:16px;line-height:1.55;margin:0 0 6px}
+fieldset{border:0;padding:0;margin:16px 0 0}
+legend.ql{font-weight:600;font-size:16px;margin:0 0 8px;padding:0}
+.choices{display:flex;flex-wrap:wrap;gap:8px}
+.choices label{display:inline-flex;align-items:center;gap:8px;margin:0;font-weight:500;font-size:15px;padding:8px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);cursor:pointer;min-height:44px}
+.choices input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--red)}
+.choices label:has(input:checked){border-color:var(--red)}
+.tick{display:flex;gap:10px;align-items:flex-start;margin:18px 0 0;font-weight:500;font-size:16px;cursor:pointer}
+.tick input{width:22px;height:22px;min-height:0;margin:2px 0 0;flex:none;accent-color:var(--red)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.toolsrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sndbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 15px Hind,sans-serif;border-radius:999px;padding:6px 14px;min-height:44px;cursor:pointer;margin:2px 0 10px}
+.sndbtn svg{width:18px;height:18px;flex:none}
+.album{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:6px 0 0}
+@media (min-width:480px){.album{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.acard{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:12px 8px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:600 14px/1.25 Hind,sans-serif;cursor:pointer;text-align:center;min-height:150px}
+.acard svg{width:72px;height:72px;flex:none}
+.acard.locked{color:var(--mute)}.acard.locked svg{filter:grayscale(1);opacity:.35}
+.acard.got{border-color:var(--ok)}
+.dots{display:flex;gap:5px;margin-top:auto}.dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--ok)}
+.signline.big svg{width:88px;height:88px}
+.conseq{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;justify-items:center;align-items:center;gap:4px;padding:10px 12px 8px;background:rgba(14,16,20,.94);color:#fff;cursor:pointer;z-index:2}
+.cqt{justify-self:start;background:var(--red);color:#fff;font:700 14px/1 Hind,sans-serif;padding:6px 12px;border-radius:999px}
+.cqart{width:94%;height:100%;min-height:0;display:grid;place-items:center}
+.cqart svg{width:100%;height:100%}
+.cqtext{margin:0;font:600 16px/1.35 Hind,sans-serif;text-align:center;max-width:46ch}
+.cqskip{font-size:13px;opacity:.7}
+.stage.shake{animation:shake .4s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-5px,2px)}40%{transform:translate(5px,-2px)}60%{transform:translate(-3px,1px)}80%{transform:translate(3px,-1px)}}
+@media (prefers-reduced-motion:reduce){.stage.shake{animation:none}}
+.bd i{position:relative}
+.bd:not(.off) i::after{content:'';position:absolute;right:-3px;bottom:-3px;width:20px;height:20px;border-radius:50%;border:2px solid var(--bg);background:var(--ok) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5' fill='none' stroke='%23fff' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/13px no-repeat}
+.legend{font-size:13px;color:var(--mute);margin:4px 0 0}
+.hbtn{display:inline-flex;align-items:center;gap:6px;min-height:40px;min-width:40px;justify-content:center;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px Hind,sans-serif;cursor:pointer}
+.hbtn svg{width:18px;height:18px;flex:none}
+.sheet{position:fixed;inset:0;z-index:20;display:grid;place-items:center;padding:16px;background:rgba(10,12,16,.55)}
+.sheet .card{width:min(420px,100%);background:var(--bg);color:var(--ink);border-radius:18px;padding:18px 18px 10px;box-shadow:0 20px 50px -20px rgba(0,0,0,.6)}
+.sheet h3{margin:0 0 12px}
+.shbtns{display:grid;gap:8px}
+.shnote{font-size:14px;color:var(--mute);margin:2px 0 4px;line-height:1.45}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:30;width:min(92vw,460px);background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;font-size:15px;box-shadow:0 10px 30px -12px rgba(0,0,0,.5)}
+@media (max-width:420px){.hbtn span{display:none}.hbtn{padding:4px 8px}}
+@media (max-width:520px){.hud.play .bt{display:none}}
+@media (max-width:400px){.lv .best{display:none}table{font-size:14px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hud">
+    <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 9 93 86H7Z" fill="#fff" stroke="#d42a2a" stroke-width="10" stroke-linejoin="round"/><path d="M50 38v24" stroke="#1b1d21" stroke-width="9" stroke-linecap="round"/><circle cx="50" cy="73" r="5" fill="#1b1d21"/></svg><span class="bt">Read the Road</span></div>
+    <span class="chip" id="hProg" hidden></span>
+    <span class="chip" id="hScore" hidden></span>
+    <span class="chip hot" id="hStreak" hidden></span>
+    <button class="hbtn" id="menuBtn" aria-haspopup="dialog" aria-label="Restart or reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/></svg><span data-i18n="restartBtn">Restart</span></button>
+  </div>
+
+  <div class="stage"><canvas id="cv" role="img" data-i18n-aria="canvasAria" aria-label="Road ahead, seen over a two-wheeler's handlebars"></canvas><div class="anim" id="anim" aria-hidden="true"></div><div class="conseq" id="conseq" hidden role="alert"><span class="cqt" id="cqTitle"></span><div class="cqart" id="cqArt"></div><p class="cqtext" id="cqText"></p><span class="cqskip" id="cqSkip"></span></div></div>
+  <div class="timer" id="timer" hidden><i id="tbar"></i></div>
+
+  <section class="panel on" id="pStart">
+    <div class="toolsrow"><div class="lang" role="group" data-i18n-aria="langGroup" aria-label="Language"><button data-lang="en" aria-pressed="true">English</button><button data-lang="hi" aria-pressed="false" lang="hi">हिंदी</button></div><button class="sndbtn" id="sndBtn" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"></svg><span id="sndLbl">Sound on</span></button></div>
+    <h1 data-i18n="h1">Spot the sign. Make the right move.</h1>
+    <p class="lead" data-i18n="lead"></p>
+    <p class="small" id="storeWarn" data-i18n="storeWarn" hidden></p>
+    <label for="pid"><span data-i18n="pidLabel">Player code</span> <span data-i18n="pidNote">(from the researcher, optional)</span></label>
+    <input id="pid" autocomplete="off" maxlength="20" data-i18n-ph="pidPh" placeholder="For example R014">
+    <div class="levels" id="levels"></div>
+    <button class="btn wide" id="go">Start level 1</button>
+    <button class="btn alt wide" id="toAlbum" style="margin-top:8px">Sign album</button>
+    <p class="msg" id="lockMsg"></p>
+    <div class="journey" id="journey" hidden></div>
+    <h3 data-i18n="rideH">Your ride</h3>
+    <div class="ridepick"><div class="seg" id="rideType" role="group"><button data-ride="scooter" data-i18n="scooter">Scooter</button><button data-ride="motorcycle" data-i18n="motorcycle">Motorcycle</button></div><div class="swatches" id="swatches"></div></div>
+    <p class="small" style="margin-top:6px" data-i18n="rideNote"></p>
+    <h3 data-i18n="badgesH">Your badges</h3>
+    <p class="small" id="bdSum" style="margin-top:0"></p>
+    <p class="legend" data-i18n="legend"></p>
+    <div class="badges" id="badges"></div>
+    <p class="bdinfo" id="bdInfo"></p>
+    <p class="small" data-i18n="smallPrint"></p>
+    <button class="linkbtn" id="toData" data-i18n="researcherLink">Researcher data</button>
+  </section>
+
+  <section class="panel" id="pConsent">
+    <div class="lang" role="group" data-i18n-aria="langGroup" aria-label="Language"><button data-lang="en" aria-pressed="true">English</button><button data-lang="hi" aria-pressed="false" lang="hi">हिंदी</button></div>
+    <h2 data-i18n="cTitle">Before you start</h2>
+    <p class="cbody" data-i18n="cBody"></p>
+    <p class="cbody" id="cSync" data-i18n="cSync" hidden></p>
+    <h3 data-i18n="cQs">A few questions about your riding</h3>
+    <form id="cForm" novalidate></form>
+    <label class="tick"><input type="checkbox" id="cTick"><span data-i18n="cTick"></span></label>
+    <p class="msg" id="cHint"></p>
+    <div class="row"><button class="btn" id="cAgree" disabled data-i18n="cAgree">Agree and start</button><button class="btn alt" id="cNo" data-i18n="cNotNow">Not now</button></div>
+  </section>
+
+  <section class="panel" id="pTestDone">
+    <h2 data-i18n="tdTitleP">Part complete</h2>
+    <p class="lead" id="tdBody"></p>
+    <p class="lead" id="tdAbout" hidden></p>
+    <div class="row"><button class="btn" id="tdNext" data-i18n="goScn" hidden>Continue to “On the Road”</button><button class="btn" id="tdReview" data-i18n="rvBtn" hidden>See my results</button><button class="btn alt" id="tdHome" data-i18n="backStart">Back to start</button></div>
+  </section>
+
+  <section class="panel" id="pReview">
+    <h2 data-i18n="rvTitle">Your results</h2>
+    <p class="lead" data-i18n="rvLead"></p>
+    <div id="rvBody"></div>
+    <div class="row"><button class="btn" id="rvHome" data-i18n="backStart">Back to start</button></div>
+  </section>
+
+  <section class="panel" id="pAlbum">
+    <h2 data-i18n="albumH">Sign album</h2>
+    <p class="lead" data-i18n="albumLead"></p>
+    <div class="album" id="album"></div>
+    <p class="msg" id="alMsg" aria-live="polite"></p>
+    <div class="row"><button class="btn alt" id="alHome" data-i18n="backStart">Back to start</button></div>
+  </section>
+
+  <section class="panel" id="pCard">
+    <div class="signline big"><span id="cdSign"></span><div><b id="cdName"></b><small id="cdRef"></small></div></div>
+    <p id="cdMeaning" style="margin:0"></p>
+    <p class="tip" id="cdTip"></p>
+    <div class="row"><button class="btn" id="cdBack" data-i18n="albumBack">Back to album</button></div>
+  </section>
+
+  <section class="panel" id="pPlay">
+    <p class="q"><span id="qText" style="font:inherit;color:inherit"></span> <span id="lvName"></span></p>
+    <p class="situ" id="situ" hidden></p>
+    <div class="opts" id="opts"></div>
+    <div id="cfmRow" hidden style="position:sticky;bottom:0;z-index:5;background:var(--bg);padding:8px 0 calc(8px + env(safe-area-inset-bottom));box-shadow:0 -10px 14px -10px rgba(0,0,0,.25)"><p class="msg" id="cfmHint" style="margin:8px 0 6px"></p><button class="btn wide" id="cfmBtn" disabled></button></div>
+  </section>
+
+  <section class="panel" id="pFb" aria-live="polite">
+    <p class="verdict" id="verdict"></p>
+    <p class="small" id="fbTime" style="margin-top:4px"></p>
+    <div class="signline"><span id="fbSign"></span><div><b id="fbName"></b><small id="fbRef"></small></div></div>
+    <p id="fbMeaning" style="margin:0"></p>
+    <p class="tip" id="fbTip"></p>
+    <button class="btn wide" id="next" style="margin-top:12px"></button>
+  </section>
+
+  <section class="panel" id="pRes">
+    <h2 id="resTitle">Level done</h2>
+    <div class="stats">
+      <div class="stat"><b id="rScore">0</b><span data-i18n="statScore">Score</span></div>
+      <div class="stat"><b id="rRight">0 / 10</b><span data-i18n="statCorrect">Correct</span></div>
+      <div class="stat"><b id="rTime">-</b><span data-i18n="statAvg">Avg. time</span></div>
+    </div>
+    <div class="newb" id="newB" hidden><b id="newBTitle">New badge</b><div class="badges" id="newBList"></div><p class="bdinfo" id="newBInfo"></p></div>
+    <div class="newb" id="newU" hidden><b data-i18n="newUnlock">New level unlocked</b><p id="newUList" style="margin:4px 0 8px"></p></div>
+    <div class="newb" id="newA" hidden><b data-i18n="albumNew">New in your album</b><p id="newAList" style="margin:4px 0 8px"></p></div>
+    <table><thead><tr><th data-i18n="thSign">Sign</th><th data-i18n="thResult">Result</th><th class="num" data-i18n="thTime">Time</th></tr></thead><tbody id="rRows"></tbody></table>
+    <div class="row"><button class="btn" id="rNext" data-i18n="nextLevel">Next level</button><button class="btn alt" id="rAgain" data-i18n="playAgain">Play again</button></div>
+    <div class="row"><button class="btn alt" id="rHome" data-i18n="backStart">Back to start</button></div>
+  </section>
+
+  <section class="panel" id="pData">
+    <h2>Researcher data</h2>
+    <p class="lead" id="dCount"></p>
+    <p class="small" id="dSync"></p>
+    <div class="row" id="dSendRow" hidden><button class="btn alt" id="dSend">Send waiting answers now</button></div>
+    <h3>By mode</h3>
+    <table><thead><tr><th>Mode</th><th class="num">Answers</th><th class="num">Correct</th><th class="num">Avg. time</th></tr></thead><tbody id="dModes"></tbody></table>
+    <h3>By sign, all modes</h3>
+    <table><thead><tr><th>Sign</th><th class="num">Answers</th><th class="num">Correct</th><th class="num">Avg. time</th></tr></thead><tbody id="dRows"></tbody></table>
+    <h3>On the Road scenarios</h3>
+    <table><thead><tr><th>Scenario</th><th class="num">Answers</th><th class="num">Safest / acceptable / unsafe</th><th class="num">Avg. time (safest)</th></tr></thead><tbody id="dScn"></tbody></table>
+    <h3>Road markings</h3>
+    <table><thead><tr><th>Marking</th><th class="num">Answers</th><th class="num">Correct</th><th class="num">Avg. time</th></tr></thead><tbody id="dMarks"></tbody></table>
+    <p class="small">Avg. time counts correct answers only. The CSV has one row per answer: player, session, level, trial, sign, options in the order shown, choice, correct, timed out, response time in ms, points, timestamp, device, version, task, design version, language, test round, consent time and the four riding answers. Options and choices are always saved in English, whatever language was shown. In Eyes on the lines (task marking, level 6, eight markings), sign_id and sign_name hold the road marking; the same mk_ ids appear in Road test rows (task test).</p>
+    <p class="small">The CSV has one row per answer. The column org_name is always "default" in this edition. The column safety_class is filled only in On the Road. The sheet adds received_at after it. The sheet keeps Know the Road and On the Road in the Answers tab and the Explore More levels in the Bonus tab.</p>
+    <div class="row"><button class="btn" id="dDown" hidden>Download CSV</button><button class="btn alt" id="dCopy">Copy CSV</button></div>
+    <p class="msg" id="dMsg"></p>
+    <textarea id="dText" hidden readonly aria-label="CSV data"></textarea>
+    <div class="row"><button class="btn alt" id="dClear">Clear all data</button><button class="btn alt" id="dBack">Back</button></div>
+    <div class="confirm" id="dConfirm" hidden>
+      <p style="margin:0 0 4px">This deletes every saved answer and consent record in this browser. It can't be undone.</p>
+      <div class="row"><button class="btn" id="dYes">Delete everything</button><button class="btn alt" id="dNo">Keep data</button></div>
+    </div>
+  </section>
+</div>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shTitle">
+  <div class="card">
+    <h3 id="shTitle" data-i18n="shTitle">Restart or reset</h3>
+    <div class="shbtns">
+      <button class="btn wide" id="shLevel">Restart this level</button>
+      <button class="btn alt wide" id="shHome" data-i18n="shHome">Back to start screen</button>
+      <button class="btn alt wide" id="shReset" data-i18n="shReset">Reset my badges and best scores</button>
+      <div id="shConfirm" hidden>
+        <p class="shnote" id="shNote"></p>
+        <button class="btn wide" id="shResetYes" data-i18n="shYes">Yes, reset</button>
+      </div>
+      <button class="btn alt wide" id="shSound"></button>
+      <button class="linkbtn" id="shCancel" data-i18n="shCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const RED='#d42a2a',K='#111',VERSION='0.10.4';
+/* ---------- language: English and Hindi ---------- */
+const I18N={
+en:{
+ restartBtn:'Restart',canvasAria:"Road ahead, seen over a two-wheeler's handlebars",langGroup:'Language',
+ h1:'Spot the sign. Make the right move.',
+ lead:'Ten Indian road signs and eight road markings, seen from your two-wheeler. Pick what you should do, as fast as you can. A short clip explains each one after you answer.',
+ pidLabel:'Player code',pidNote:'(from the researcher, optional)',pidPh:'For example R014',
+ grpStudy:'For the study',grpMain:'Game levels',grpExtra:'Extra modes',grpMarks:'Road markings',best:'Best {n}',
+ startLevel:'Start level {n}',startTest:'Start the Road test',startMode:'Start: {name}',
+ badgesH:'Your badges',legend:'Red with a green tick means earned. Grey means not earned yet. Tap any badge to read about it.',
+ bdTap:'Tap a badge to see how to earn it.',bdTapNew:"Tap a badge to see what it's for.",earnedTag:' (earned)',notEarnedTag:' (not earned yet)',notEarnedAria:', not earned yet',
+ sumTyped:'{got} of {total} earned for player {pid}.',sumAnon:'{got} of {total} earned.',
+ playedDays:'Played on {d} days.',playedDay:'Played on 1 day.',notPlayed:'Not played yet.',anonNote:'No player code entered, so this device is saved as {pid}.',
+ goScn:'Continue to next level: “On the Road”',aboutScn:'Next level: On the Road. You will see 12 everyday riding situations, one at a time. For each one, choose the action you would take. You have 30 seconds for each situation. Nothing is marked right or wrong while you answer, and you can see your results at the end.',cfmBtn:'Confirm answer',cfmHint:'Tap an option, then press Confirm. You can change your choice before you confirm.',rvBtn:'See my results',rvTitle:'Your results',rvLead:'This is for you to look at. It does not change what was saved.',rvK:'Know the Road',rvS:'On the Road',rvOf:'{a} of {b} correct',rvRight:'Right',rvWrong:'Not right',rvYours:'Your answer',rvAns:'Correct answer',rvSafest:'Safest action',rvSafestL:'Safest',rvAccL:'Acceptable',rvUnsafeL:'Unsafe',rvNone:'No answer in time',rvSc:'{a} safest, {b} acceptable, {c} unsafe, {d} not answered',grpAsm:'The study (please do both, in order)',grpBonus:'Explore More (optional)',noteA0:'Please do “Know the Road” first, then “On the Road”. Both are part of the study. “Explore More” is optional and opens after both.',noteA1:'Next: “On the Road”.',noteA2:'Both parts of the study are done. Thank you. “Explore More” below is optional.',asmDoneHint:'Done. Thank you.',asmOrderHint:'Do “Know the Road” first.',bonusHint:'Opens after both parts of the study',qDo:'What would you do?',tdTitleP:'Part complete',tdBodyK:'Thank you. Know the Road is saved for player {pid}.',tdBodyS:'Thank you. On the Road is saved for player {pid}. The study part is done. Explore More is optional.',storeWarn:'Your browser is blocking storage (a private window can do this). Your answers are still sent, but you may be asked to agree again at each level. Please open this link in a normal browser window.',smallPrint:'Research prototype. Answers and response times are saved in this browser only, under the player code, with no names. Signs follow IRC:67-2022.',
+ smallSync:'Research prototype. Answers and response times are saved in this browser and sent to the researcher\'s Google Sheet, under the player code, with no names. Signs follow IRC:67-2022.',
+ cSync:'Your answers are sent to the researcher\'s Google Sheet for this study, with your player code or a random ID. Your name is never sent.',
+ 
+ researcherLink:'Researcher data',
+ qWhat:'What should you do?',qMean:'What does this sign mean?',qMeanMk:'What does this road marking mean?',note0:'Taking part in the study? Take the Road test first, before you play any level.',note1:'Next: play Levels 1, 2 and 6, then take the Road test again.',noteReady:'You are ready for your second Road test.',note2:'Both Road tests are done. Thank you for taking part.',testClosed:'You have taken both Road tests.',testsDone:'Road tests done',doneTag:'Done',tdBody1:'Thank you. Your first Road test is saved for player {pid}. Now play Levels 1, 2 and 6, then come back for your second Road test.',tdBody2:'Thank you. Your second Road test is saved for player {pid}. Both tests are done.',qWhich:'Which sign warns you about this?',lvLabel:'Level {n}: {name}',watch:'Watch the road...',paused:'Paused',
+ hudSign:'Sign {i}/{N}',hudQ:'Q {i}/{N}',hudScore:'Score {s}',hudStreak:'Streak {k} · x2',signOption:'Sign option {n}',
+ correctPts:'Correct, +{p}',timeUp:"Time's up",notQuite:'Not quite',took:'You took {t}.',ranOut:'You ran out of time on this one.',
+ tipPrefix:'Rider tip: ',nextSign:'Next sign',nextQ:'Next question',seeResults:'See results',draftRef:'Draft redesign. Official version: {ref}',sec:'{v} s',
+ lvDone:'Level {n} done',statScore:'Score',statCorrect:'Correct',statAvg:'Avg. time',thSign:'Sign',thMark:'Marking',thResult:'Result',thTime:'Time',
+ resCorrect:'Correct',resWrong:'Wrong',resTimeUp:'Time up',tagRedesign:'Redesign',tagOfficial:'Official',newBadge:'New badge',newBadges:'New badges',
+ nextLevel:'Next level',playAgain:'Play again',backStart:'Back to start',
+ shTitle:'Restart or reset',shLevel:'Restart this level',shTest:'Restart this test',shHome:'Back to start screen',shReset:'Reset my badges, album and best scores',
+ shNote:'This clears the badges, album cards and best scores for player {pid} on this device, so the game starts fresh. Answers already saved for the research stay in Researcher data.',
+ shYes:'Yes, reset',shCancel:'Cancel',toastReset:'Badges, album and best scores reset for {pid}. Research data is kept.',
+ cTitle:'Before you start',
+ cBody:'This game is part of a PhD research study on road signs at the Department of Multimedia, Lovely Professional University. It records your answers and how fast you answer, under your player code. It does not ask for your name. Taking part is voluntary, and you can stop at any time without giving a reason. If you have questions, ask the researcher who gave you this link.',
+ 
+ cQs:'A few questions about your riding',cTick:'I have read the above and I agree to take part.',cAgree:'Agree and start',cNotNow:'Not now',
+ cHint:'Please answer all four questions and tick the box to continue.',
+ tdTitle:'Test complete',tdBody:'Thank you. This was test {n} for player {pid}. Your answers are saved.',you:'You',
+ albumBtn:'Sign album: {n} of 10 collected',albumH:'Sign album',albumLead:'Get a sign right three times to add its card to your album. Tap a card to watch its clip again.',
+ albumProg:'{k} of 3 correct',albumLocked:'get it right {r} more times to add this card.',albumLocked1:'get it right 1 more time to add this card.',albumBack:'Back to album',albumNew:'New in your album',
+ soundOn:'Sound on',soundOff:'Sound off',shSoundOn:'Sound and vibration: on',shSoundOff:'Sound and vibration: off',
+ whatTitle:'What could happen',tapContinue:'Tap to continue',
+ grpCond:'Ride conditions',locked:'Locked',unlockHint:'Get at least half right in the {name} {lv} to unlock.',lvW:'level',opensAfter:'Opens after {name}',lvWs:'levels',andW:' and ',orRounds1:'Or play 3 full rounds of it.',orRounds2:'Or play 3 full rounds of each.',newUnlock:'New level unlocked',
+ journeyH:'Your journey',journeyLead:'Earn up to three stars at each stop: 5 right for one, 8 for two, all 10 for three. Tap a stop to pick it.',
+ stop1:'Campus',stop2:'Phagwara town',stop3:'GT Road',stop4:'Night ride',stop5:'Monsoon',stop6:'Winter fog',stop7:'City junction',starsAria:'{n} of 3 stars',
+ rideH:'Your ride',scooter:'Scooter',motorcycle:'Motorcycle',rideNote:'Chrome unlocks with 3 badges and gold with 6.',colLocked:'{c}, needs {n} badges',
+ c_red:'Red',c_blue:'Blue',c_black:'Black',c_white:'White',c_yellow:'Yellow',c_chrome:'Chrome',c_gold:'Gold'
+},
+hi:{
+ restartBtn:'फिर से',canvasAria:'दोपहिया के हैंडल के ऊपर से दिखती आगे की सड़क',langGroup:'भाषा',
+ h1:'संकेत पहचानें। सही कदम उठाएँ।',
+ lead:'अपने दोपहिया से दिखने वाले दस भारतीय सड़क संकेत और आठ सड़क मार्किंग। जितनी जल्दी हो सके, चुनें कि आपको क्या करना चाहिए। हर जवाब के बाद एक छोटी क्लिप उसका मतलब समझाती है।',
+ pidLabel:'प्लेयर कोड',pidNote:'(शोधकर्ता से, वैकल्पिक)',pidPh:'जैसे R014',
+ grpStudy:'अध्ययन के लिए',grpMain:'खेल के लेवल',grpExtra:'अतिरिक्त मोड',grpMarks:'सड़क की मार्किंग',best:'सर्वश्रेष्ठ {n}',
+ startLevel:'लेवल {n} शुरू करें',startTest:'रोड टेस्ट शुरू करें',startMode:'शुरू करें: {name}',
+ badgesH:'आपके बैज',legend:'हरे टिक वाला लाल बैज मतलब मिल गया। ग्रे मतलब अभी नहीं मिला। किसी भी बैज पर टैप करके उसके बारे में पढ़ें।',
+ bdTap:'बैज पर टैप करके देखें कि उसे कैसे पाएँ।',bdTapNew:'बैज पर टैप करके देखें कि यह किस लिए है।',earnedTag:' (मिल गया)',notEarnedTag:' (अभी नहीं मिला)',notEarnedAria:', अभी नहीं मिला',
+ sumTyped:'प्लेयर {pid} को {total} में से {got} बैज मिले।',sumAnon:'{total} में से {got} बैज मिले।',
+ playedDays:'{d} दिन खेला।',playedDay:'1 दिन खेला।',notPlayed:'अभी तक नहीं खेला।',anonNote:'कोई प्लेयर कोड नहीं डाला गया, इसलिए यह डिवाइस {pid} के नाम से सेव है।',
+ goScn:'अगले लेवल पर जाएँ: “सड़क पर”',aboutScn:'अगला लेवल: सड़क पर। आपको रोज़ की सवारी की 12 स्थितियाँ एक-एक करके दिखेंगी। हर स्थिति में वही कदम चुनें जो आप उठाएँगे। हर स्थिति के लिए आपके पास 30 सेकंड हैं। जवाब देते समय सही या ग़लत नहीं बताया जाएगा, और नतीजे आप अंत में देख सकेंगे।',cfmBtn:'जवाब पक्का करें',cfmHint:'एक विकल्प दबाएँ, फिर “जवाब पक्का करें” दबाएँ। पक्का करने से पहले आप अपना चुनाव बदल सकते हैं।',rvBtn:'मेरे नतीजे देखें',rvTitle:'आपके नतीजे',rvLead:'यह सिर्फ़ आपके देखने के लिए है। इससे सेव किए गए जवाब नहीं बदलते।',rvK:'सड़क को जानें',rvS:'सड़क पर',rvOf:'{b} में से {a} सही',rvRight:'सही',rvWrong:'सही नहीं',rvYours:'आपका जवाब',rvAns:'सही जवाब',rvSafest:'सबसे सुरक्षित कदम',rvSafestL:'सबसे सुरक्षित',rvAccL:'ठीक-ठाक',rvUnsafeL:'असुरक्षित',rvNone:'समय पर जवाब नहीं',rvSc:'{a} सबसे सुरक्षित, {b} ठीक-ठाक, {c} असुरक्षित, {d} बिना जवाब',grpAsm:'अध्ययन (कृपया दोनों क्रम से करें)',grpBonus:'Explore More (वैकल्पिक)',noteA0:'कृपया पहले “सड़क को जानें”, फिर “सड़क पर” करें। दोनों अध्ययन का हिस्सा हैं। “Explore More” वैकल्पिक है और दोनों के बाद खुलेगा।',noteA1:'अगला: “सड़क पर”।',noteA2:'अध्ययन के दोनों भाग पूरे हो गए। धन्यवाद। नीचे “Explore More” वैकल्पिक है।',asmDoneHint:'पूरा। धन्यवाद।',asmOrderHint:'पहले “सड़क को जानें” करें।',bonusHint:'अध्ययन के दोनों भाग पूरे होने पर खुलेगा',qDo:'आप क्या करेंगे?',tdTitleP:'भाग पूरा',tdBodyK:'धन्यवाद। प्लेयर {pid} के लिए “सड़क को जानें” सेव हो गया है।',tdBodyS:'धन्यवाद। प्लेयर {pid} के लिए “सड़क पर” सेव हो गया है। अध्ययन का भाग पूरा हुआ। Explore More वैकल्पिक है।',storeWarn:'आपका ब्राउज़र डेटा सहेजने से रोक रहा है (प्राइवेट विंडो में ऐसा हो सकता है)। आपके जवाब फिर भी भेजे जाएँगे, पर हर लेवल पर सहमति दोबारा माँगी जा सकती है। कृपया इस लिंक को सामान्य ब्राउज़र विंडो में खोलें।',smallPrint:'शोध प्रोटोटाइप। जवाब और जवाब देने का समय केवल इसी ब्राउज़र में, प्लेयर कोड के साथ, बिना नाम के सेव होते हैं। संकेत IRC:67-2022 के अनुसार हैं।',
+ smallSync:'शोध प्रोटोटाइप। जवाब और जवाब देने का समय इसी ब्राउज़र में सेव होते हैं और शोधकर्ता की Google शीट में भेजे जाते हैं, प्लेयर कोड के साथ, बिना नाम के। संकेत IRC:67-2022 के अनुसार हैं।',
+ cSync:'आपके जवाब इस अध्ययन के लिए शोधकर्ता की Google शीट में भेजे जाते हैं, आपके प्लेयर कोड या एक रैंडम आईडी के साथ। आपका नाम कभी नहीं भेजा जाता।',
+ 
+ researcherLink:'शोधकर्ता डेटा',
+ qWhat:'आपको क्या करना चाहिए?',qMean:'इस संकेत का क्या मतलब है?',qMeanMk:'सड़क की इस मार्किंग का क्या मतलब है?',note0:'अध्ययन में भाग ले रहे हैं? कोई भी लेवल खेलने से पहले रोड टेस्ट दें।',note1:'अगला कदम: लेवल 1, 2 और 6 खेलें, फिर रोड टेस्ट दोबारा दें।',noteReady:'अब आप दूसरा रोड टेस्ट दे सकते हैं।',note2:'दोनों रोड टेस्ट पूरे हो गए। भाग लेने के लिए धन्यवाद।',testClosed:'आप दोनों रोड टेस्ट दे चुके हैं।',testsDone:'रोड टेस्ट पूरे',doneTag:'पूरा',tdBody1:'धन्यवाद। प्लेयर {pid} का पहला रोड टेस्ट सेव हो गया है। अब लेवल 1, 2 और 6 खेलें, फिर दूसरा रोड टेस्ट देने वापस आएँ।',tdBody2:'धन्यवाद। प्लेयर {pid} का दूसरा रोड टेस्ट सेव हो गया है। दोनों टेस्ट पूरे हो गए।',qWhich:'कौन-सा संकेत इसकी चेतावनी देता है?',lvLabel:'लेवल {n}: {name}',watch:'सड़क पर नज़र रखें...',paused:'रुका हुआ',
+ hudSign:'संकेत {i}/{N}',hudQ:'सवाल {i}/{N}',hudScore:'स्कोर {s}',hudStreak:'लगातार {k} · x2',signOption:'संकेत विकल्प {n}',
+ correctPts:'सही, +{p}',timeUp:'समय खत्म',notQuite:'सही नहीं',took:'आपने {t} लिए।',ranOut:'इस बार समय खत्म हो गया।',
+ tipPrefix:'राइडर के लिए सुझाव: ',nextSign:'अगला संकेत',nextQ:'अगला सवाल',seeResults:'नतीजे देखें',draftRef:'ड्राफ़्ट नया डिज़ाइन। आधिकारिक: {ref}',sec:'{v} सेकंड',
+ lvDone:'लेवल {n} पूरा',statScore:'स्कोर',statCorrect:'सही',statAvg:'औसत समय',thSign:'संकेत',thMark:'मार्किंग',thResult:'नतीजा',thTime:'समय',
+ resCorrect:'सही',resWrong:'गलत',resTimeUp:'समय खत्म',tagRedesign:'नया डिज़ाइन',tagOfficial:'आधिकारिक',newBadge:'नया बैज',newBadges:'नए बैज',
+ nextLevel:'अगला लेवल',playAgain:'फिर से खेलें',backStart:'शुरुआत पर लौटें',
+ shTitle:'फिर से शुरू या रीसेट',shLevel:'यह लेवल फिर से शुरू करें',shTest:'यह टेस्ट फिर से शुरू करें',shHome:'शुरुआती स्क्रीन पर लौटें',shReset:'मेरे बैज, एल्बम और सर्वश्रेष्ठ स्कोर रीसेट करें',
+ shNote:'इससे इस डिवाइस पर प्लेयर {pid} के बैज, एल्बम कार्ड और सर्वश्रेष्ठ स्कोर मिट जाएँगे और खेल नए सिरे से शुरू होगा। शोध के लिए सेव किए गए जवाब शोधकर्ता डेटा में बने रहेंगे।',
+ shYes:'हाँ, रीसेट करें',shCancel:'रद्द करें',toastReset:'{pid} के बैज, एल्बम और सर्वश्रेष्ठ स्कोर रीसेट हो गए। शोध डेटा सुरक्षित है।',
+ cTitle:'शुरू करने से पहले',
+ cBody:'यह खेल लवली प्रोफेशनल यूनिवर्सिटी के मल्टीमीडिया विभाग में सड़क संकेतों पर हो रहे एक पीएचडी शोध अध्ययन का हिस्सा है। यह आपके प्लेयर कोड के साथ आपके जवाब और जवाब देने की गति दर्ज करता है। यह आपका नाम नहीं पूछता। भाग लेना आपकी इच्छा पर है, और आप बिना कारण बताए कभी भी रुक सकते हैं। कोई सवाल हो तो उस शोधकर्ता से पूछें जिसने आपको यह लिंक दिया है।',
+ 
+ cQs:'आपकी सवारी के बारे में कुछ सवाल',cTick:'मैंने ऊपर लिखी बातें पढ़ ली हैं और मैं भाग लेने के लिए सहमत हूँ।',cAgree:'सहमत हूँ, शुरू करें',cNotNow:'अभी नहीं',
+ cHint:'आगे बढ़ने के लिए चारों सवालों के जवाब दें और बॉक्स पर टिक करें।',
+ tdTitle:'टेस्ट पूरा',tdBody:'धन्यवाद। यह प्लेयर {pid} का टेस्ट {n} था। आपके जवाब सेव हो गए हैं।',you:'आप',
+ albumBtn:'संकेत एल्बम: 10 में से {n} जमा',albumH:'संकेत एल्बम',albumLead:'किसी संकेत को तीन बार सही करें और उसका कार्ड अपने एल्बम में जोड़ें। कार्ड पर टैप करके उसकी क्लिप फिर से देखें।',
+ albumProg:'3 में से {k} सही',albumLocked:'यह कार्ड पाने के लिए इसे {r} बार और सही करें।',albumLocked1:'यह कार्ड पाने के लिए इसे 1 बार और सही करें।',albumBack:'एल्बम पर लौटें',albumNew:'आपके एल्बम में नया',
+ soundOn:'आवाज़ चालू',soundOff:'आवाज़ बंद',shSoundOn:'आवाज़ और कंपन: चालू',shSoundOff:'आवाज़ और कंपन: बंद',
+ whatTitle:'क्या हो सकता है',tapContinue:'आगे बढ़ने के लिए टैप करें',
+ grpCond:'सवारी की स्थितियाँ',locked:'बंद',unlockHint:'खोलने के लिए {name} {lv} में कम से कम आधे सही करें।',lvW:'लेवल',opensAfter:'{name} के बाद खुलेगा',lvWs:'लेवल',andW:' और ',orRounds1:'या इसके 3 पूरे राउंड खेलें।',orRounds2:'या हर एक के 3 पूरे राउंड खेलें।',newUnlock:'नया लेवल खुला',
+ journeyH:'आपका सफ़र',journeyLead:'हर पड़ाव पर तीन तक सितारे पाएँ: 5 सही पर एक, 8 पर दो, सभी 10 पर तीन। चुनने के लिए पड़ाव पर टैप करें।',
+ stop1:'कैंपस',stop2:'फगवाड़ा शहर',stop3:'जीटी रोड',stop4:'रात की सवारी',stop5:'मानसून',stop6:'सर्दियों का कोहरा',stop7:'शहर का चौराहा',starsAria:'3 में से {n} सितारे',
+ rideH:'आपकी सवारी',scooter:'स्कूटर',motorcycle:'मोटरसाइकिल',rideNote:'क्रोम 3 बैज पर और गोल्ड 6 बैज पर खुलता है।',colLocked:'{c}, {n} बैज चाहिए',
+ c_red:'लाल',c_blue:'नीला',c_black:'काला',c_white:'सफ़ेद',c_yellow:'पीला',c_chrome:'क्रोम',c_gold:'गोल्ड'
+}};
+/* riding questions: codes are saved in the data, labels follow the language; no age questions */
+const QUESTIONS=[
+ {key:'ride_type',en:'What do you usually ride?',hi:'आप आमतौर पर क्या चलाते हैं?',opts:[
+  ['scooter','Scooter','स्कूटर'],['motorcycle','Motorcycle','मोटरसाइकिल'],['both','Both','दोनों'],['none',"I don't ride a two-wheeler",'मैं दोपहिया नहीं चलाता/चलाती'],['no_answer','Prefer not to say','बताना नहीं चाहते']]},
+ {key:'riding_years',en:'How long have you been riding a two-wheeler?',hi:'आप कितने समय से दोपहिया चला रहे हैं?',opts:[
+  ['lt1','Less than 1 year','1 साल से कम'],['1to3','1 to 3 years','1 से 3 साल'],['3to5','3 to 5 years','3 से 5 साल'],['gt5','More than 5 years','5 साल से ज़्यादा'],['none',"I don't ride",'मैं नहीं चलाता/चलाती'],['no_answer','Prefer not to say','बताना नहीं चाहते']]},
+ {key:'licence',en:'Do you have a driving licence for a two-wheeler?',hi:'क्या आपके पास दोपहिया का ड्राइविंग लाइसेंस है?',opts:[
+  ['yes','Yes','हाँ'],['learner',"Learner's licence",'लर्नर लाइसेंस'],['no','No','नहीं'],['no_answer','Prefer not to say','बताना नहीं चाहते']]},
+ {key:'ride_freq',en:'How often do you ride?',hi:'आप कितनी बार चलाते हैं?',opts:[
+  ['daily','Every day','रोज़'],['weekly','A few times a week','हफ़्ते में कुछ बार'],['monthly','A few times a month','महीने में कुछ बार'],['rarely','Rarely','कभी-कभार'],['no_answer','Prefer not to say','बताना नहीं चाहते']]}
+];
+const SIGN_HI={
+ t_junction:{name:'टी-तिराहा, आगे मुख्य सड़क',meaning:'आपकी सड़क आगे एक व्यस्त मुख्य सड़क से T-आकार में मिलकर खत्म होती है।',tip:'धीमे चलें, मुख्य सड़क के वाहनों को पहले जाने दें, फिर बाएँ या दाएँ मुड़ें।',situation:'आपकी सड़क आगे एक व्यस्त मुख्य सड़क पर खत्म होती है। आपको बाएँ या दाएँ मुड़ना होगा।',right:'धीमे चलें, रास्ता दें, फिर बाएँ या दाएँ मुड़ें',wrong:['आगे चौराहा है, सीधे चलें','आगे सड़क संकरी है','आगे रास्ता बंद है, वापस मुड़ें']},
+ right_hairpin:{name:'दाईं ओर हेयरपिन मोड़',meaning:'आगे दाईं ओर U-आकार का बहुत तीखा मोड़ है।',tip:'मोड़ से पहले ब्रेक लगाएँ, मोड़ के बीच में नहीं, और अपनी लेन में रहें।',situation:'आगे दाईं ओर U-आकार का बहुत तीखा मोड़ आने वाला है।',right:'दाईं ओर बहुत तीखे मोड़ के लिए धीमे चलें',wrong:['आगे यू-टर्न की अनुमति है','अगले चौराहे पर दाएँ मुड़ें','हल्का मोड़ है, रफ़्तार बनाए रखें']},
+ staggered:{name:'स्टैगर्ड चौराहा',meaning:'पहले दाईं ओर से और फिर थोड़ी दूरी पर बाईं ओर से सड़कें आकर मिलती हैं।',tip:'रफ़्तार कम करें और दोनों ओर से निकलने वाले वाहनों पर नज़र रखें।',situation:'एक सड़क दाईं ओर से मिलती है, फिर थोड़ा आगे दूसरी सड़क बाईं ओर से मिलती है।',right:'दोनों ओर से मिलने वाली सड़कों पर ध्यान दें',wrong:['आगे चौराहा है','आगे टेढ़ी-मेढ़ी सड़क है','आगे आपकी लेन खत्म होती है']},
+ ahead_or_right:{name:'अनिवार्य: सीधे या दाएँ मुड़ें',meaning:'यहाँ आप केवल सीधे जा सकते हैं या दाएँ मुड़ सकते हैं। बाएँ मुड़ना मना है।',tip:'अपनी लेन पहले से चुनें और कभी भी काटकर बाईं ओर न जाएँ।',situation:'इस चौराहे पर आप सीधे जा सकते हैं या दाएँ मुड़ सकते हैं, लेकिन बाएँ नहीं।',right:'केवल सीधे जाएँ या दाएँ मुड़ें',wrong:['दाएँ मुड़ना मना है','आगे एकतरफ़ा सड़क है','डिवाइडर के दाईं ओर चलें']},
+ restriction_end:{name:'प्रतिबंध समाप्त',meaning:'पिछले संकेतों पर दिखाई गई सभी सीमाएँ और पाबंदियाँ, जैसे गति सीमा, यहाँ खत्म होती हैं।',tip:'लगभग 100 मीटर के भीतर नई गति सीमा का संकेत होना चाहिए। तब तक सुरक्षित रफ़्तार से चलें।',situation:'जिस गति सीमा का आप पालन कर रहे थे, वह यहाँ खत्म होती है।',right:'पिछली सभी सीमाएँ और पाबंदियाँ यहाँ खत्म',wrong:['प्रवेश निषेध','पार्किंग निषेध','सड़क बंद है']},
+ dangerous_dip:{name:'खतरनाक गड्ढा',meaning:'आगे सड़क अचानक नीचे जाती है और फिर ऊपर उठती है।',tip:'गड्ढे से पहले धीमे हो जाएँ। नीचे अक्सर पानी जमा रहता है।',situation:'सड़क अचानक नीचे जाती है और फिर ऊपर आती है।',right:'धीमे चलें, आगे सड़क में गड्ढा है',wrong:['आगे स्पीड ब्रेकर है','आगे खड़ी चढ़ाई है','आगे संकरा पुल है']},
+ loose_gravel:{name:'ढीली बजरी',meaning:'आगे सड़क पर ढीले पत्थर (बजरी) पड़े हैं।',tip:'धीमे चलें, अचानक ब्रेक लगाने या झुकने से बचें, और दूरी बनाए रखें।',situation:'सड़क की सतह पर ढीले पत्थर पड़े हैं।',right:'आगे ढीली बजरी है, धीमे चलें',wrong:['गीली होने पर फिसलन','आगे सड़क निर्माण कार्य','आगे पत्थर गिरने का खतरा']},
+ sound_horn:{name:'हॉर्न बजाना अनिवार्य',meaning:'यहाँ हॉर्न बजाना अनिवार्य है, आमतौर पर किसी अंधे मोड़ से पहले।',tip:'एक बार हॉर्न बजाएँ, बाईं ओर रहें और सामने से आने वाले वाहनों के लिए तैयार रहें।',situation:'आगे अंधा मोड़ है और यहाँ हॉर्न बजाना ज़रूरी है।',right:'यहाँ हॉर्न बजाना अनिवार्य है',wrong:['हॉर्न बजाना मना है','आगे रेलवे फाटक है','आगे लाउडस्पीकर हैं']},
+ gap_in_median:{name:'डिवाइडर में खुला रास्ता',meaning:'आगे सड़क के डिवाइडर में खुला रास्ता है।',tip:'उस खुले रास्ते से पार होने या मुड़ने वाले वाहनों पर नज़र रखें।',situation:'डिवाइडर में एक खुला रास्ता है जहाँ से वाहन पार हो सकते हैं या मुड़ सकते हैं।',right:'आगे डिवाइडर में खुला रास्ता है',wrong:['आगे सड़क संकरी है','आगे दोतरफ़ा यातायात है','आगे लेन बंद है']},
+ width_limit:{name:'चौड़ाई सीमा',meaning:'दिखाई गई चौड़ाई से अधिक चौड़े वाहन इस जगह से आगे नहीं जा सकते।',tip:'आपका दोपहिया निकल जाएगा, लेकिन यहाँ चौड़े वाहन रुक या मुड़ सकते हैं।',situation:'चौड़े वाहन आगे की जगह से नहीं निकल सकते।',right:'2 मीटर से अधिक चौड़े वाहन नहीं जा सकते',wrong:['आगे सड़क संकरी है','ऊँचाई सीमा 2 मीटर','2 मीटर की दूरी रखें']}
+};
+const LV_HI={
+ 98:{name:'संकेत सीखें',desc:'एक बार में एक संकेत, कोई टाइमर नहीं।'},
+ 1:{name:'सड़क को जानें',desc:'सड़क संकेतों और सड़क मार्किंग पर 15 सवाल। कोई मदद नहीं।',done:'सड़क को जानें पूरा'},
+ 2:{name:'सड़क पर',desc:'सवारी की 12 स्थितियाँ। चुनें कि आप क्या करेंगे। हर एक के लिए 30 सेकंड।',done:'सड़क पर पूरा'},
+ 8:{name:'भीड़ का समय',desc:'भारी ट्रैफ़िक, और संकेत तेज़ी से निकल जाता है। चुनने के लिए तीन सेकंड।',done:'भीड़ का समय पूरा'},
+ 7:{name:'कौन-सा संकेत?',desc:'सड़क की स्थिति देखें, फिर वह संकेत चुनें जो उसकी चेतावनी देता है।',done:'संकेत पहचान पूरी'},
+ 99:{name:'डिज़ाइन टेस्ट',desc:'पाँच संकेत, कुछ नए डिज़ाइन में। हर एक का मतलब चुनें।',done:'डिज़ाइन टेस्ट पूरा'},
+ 3:{name:'रात की सवारी',desc:'अंधेरे में संकेतों वाली सवारी। संकेत केवल आपकी हेडलाइट में दिखते हैं।',done:'रात की सवारी पूरी'},
+ 4:{name:'मानसून की बारिश',desc:'तेज़ बारिश में संकेतों वाली सवारी। गीली सड़क, कम दिखाई देता है।',done:'बारिश की सवारी पूरी'},
+ 5:{name:'सर्दियों का कोहरा',desc:'घने कोहरे में संकेतों वाली सवारी। संकेत देर से दिखते हैं।',done:'कोहरे की सवारी पूरी'},
+ 6:{name:'लाइनों पर नज़र',desc:'सड़क की मार्किंग: ओवरटेक, लेन और चौराहे। चुनने के लिए आठ सेकंड।',done:'लाइनें पढ़ना पूरा'},
+ 9:{name:'स्मार्ट दोहराई',desc:'जो संकेत आपको सबसे कठिन लगते हैं, वे ज़्यादा बार आते हैं।',done:'दोहराई पूरी'}
+};
+const BADGE_HI={
+ first_ride:{name:'पहली सवारी',desc:'Explore More का कोई भी लेवल पूरा करें।'},
+ sharp_eyes:{name:'तेज़ नज़र',desc:'एक लेवल में सभी दस सही करें।'},
+ quick_hands:{name:'फुर्तीले हाथ',desc:'Explore More के किसी लेवल में 8 या ज़्यादा सही करें, औसतन 1.5 सेकंड से कम में।'},
+ rush_hero:{name:'भीड़ का हीरो',desc:'“भीड़ का समय” लेवल में 8 या ज़्यादा सही करें।'},
+ sign_spotter:{name:'संकेत पहचानकर्ता',desc:'“कौन-सा संकेत?” लेवल में 8 या ज़्यादा सही करें।'},
+ sign_master:{name:'संकेत उस्ताद',desc:'हर संकेत कम से कम तीन बार सही करें।'},
+ line_reader:{name:'लाइन पारखी',desc:'“लाइनों पर नज़र” लेवल में 7 या ज़्यादा सही करें।'},
+ daily_rider:{name:'रोज़ का राइडर',desc:'तीन अलग-अलग दिन खेलें।'}
+};
+let LANG=(()=>{try{const v=localStorage.getItem('rtr_lang');return v==='"hi"'?'hi':'en'}catch(e){return 'en'}})();
+const t=(k,v)=>{let s=(I18N[LANG]&&I18N[LANG][k])??I18N.en[k]??k;if(v)for(const x in v)s=s.split('{'+x+'}').join(String(v[x]));return s};
+const sx=(s,f)=>LANG==='hi'&&SIGN_HI[s.id]?SIGN_HI[s.id][f]:s[f];
+const lvName=L=>LANG==='hi'&&LV_HI[L.n]?LV_HI[L.n].name:L.name;
+const lvDesc=L=>LANG==='hi'&&LV_HI[L.n]?LV_HI[L.n].desc:L.desc;
+const lvDone=L=>LANG==='hi'&&LV_HI[L.n]&&LV_HI[L.n].done?LV_HI[L.n].done:L.done;
+const bName=b=>LANG==='hi'&&BADGE_HI[b.id]?BADGE_HI[b.id].name:b.name;
+const bDesc=b=>LANG==='hi'&&BADGE_HI[b.id]?BADGE_HI[b.id].desc:b.desc;
+const optText=(s,o,te)=>o===0?sx(s,te?'tRight':'right'):sx(s,te?'tWrong':'wrong')[o-1];
+const optEN=(s,o,te)=>o===0?s[te?'tRight':'right']:s[te?'tWrong':'wrong'][o-1];
+
+
+/* ---------- the ten signs, traced from IRC:67-2022 figures (alt = draft redesign) ---------- */
+const SIGNS=[
+{id:'t_junction',name:'T-Intersection, Major Road Ahead',ref:'IRC:67-2022, Fig. 15.18',shape:'tri',
+ sym:`<path d="M31.5 52H68.7V66.9H53.8V79.5H46.4V66.9H31.5Z" fill="${K}" fill-rule="evenodd"/>`,
+ meaning:'Your road ends at a T-junction with a busier main road.',tip:'Slow down, give way to main-road traffic, then turn left or right.',
+ situation:'Your road ends at a busier main road. You have to turn left or right.',
+ right:'Slow down, give way, then turn left or right',wrong:['Crossroads ahead, go straight','Road narrows ahead','Dead end, turn back'],scene:'tjunc',confuse:['staggered','gap_in_median','ahead_or_right']},
+{id:'right_hairpin',name:'Right Hairpin Bend',ref:'IRC:67-2022, Fig. 15.03',shape:'tri',
+ sym:`<path d="M32.4 77.7C32.2 77.5 32.3 76.8 32.6 75.1C32.9 73.8 33.2 72.2 33.4 71.4C33.5 70.7 33.7 69.6 33.9 68.9C34.0 68.2 34.3 67.1 34.4 66.3C34.6 65.5 34.8 64.3 35.0 63.6C35.1 63.0 35.4 61.6 35.6 60.6C36.0 58.8 36.4 56.6 37.0 54.2C37.1 53.5 37.4 52.4 37.5 51.5C38.8 45.6 40.3 43.3 44.4 41.3C47.9 39.6 52.1 39.8 55.6 41.8C57.9 43.1 59.9 46.0 61.5 50.5C61.8 51.2 62.5 53.1 63.2 54.8C63.8 56.5 64.7 58.8 65.1 59.9C65.5 61.0 66.0 62.3 66.2 62.9C66.9 64.6 67.2 64.8 68.5 64.4C69.2 64.1 69.8 64.3 69.7 64.8C69.7 64.9 69.5 65.6 69.4 66.3C69.2 66.9 69.0 68.0 68.8 68.5C68.3 70.6 68.0 72.0 67.8 72.7C66.9 76.6 66.7 77.4 66.2 77.3C66.1 77.3 63.9 75.3 61.4 72.8C56.4 67.7 56.4 67.8 58.1 67.4C59.4 67.1 59.4 66.9 58.9 65.0C56.8 57.9 53.9 50.8 52.4 49.1C51.7 48.4 50.4 48.0 48.9 48.1C46.8 48.3 45.9 49.2 45.3 51.6C45.2 52.2 45.0 53.3 44.8 54.0C44.7 54.7 44.3 56.4 44.0 57.8C43.7 59.2 43.2 61.6 42.9 63.1C42.6 64.6 42.3 66.2 42.2 66.8C42.1 67.3 41.9 68.1 41.8 68.5C41.7 68.9 41.3 70.6 41.0 72.4C40.6 74.1 40.3 75.8 40.2 76.1C40.1 76.5 40.0 76.9 40.0 77.0C40.0 77.6 39.5 77.7 36.1 77.8C33.2 77.9 32.5 77.9 32.4 77.7Z" fill="${K}" fill-rule="evenodd"/>`,
+ meaning:'A very sharp U-shaped bend to the right is ahead.',tip:'Brake before the bend, not in it, and stay in your own lane.',
+ situation:'A very sharp U-shaped bend to the right is coming up.',
+ right:'Slow down for a very sharp right bend',wrong:['U-turn allowed ahead','Turn right at the next junction','Gentle curve, keep your speed'],scene:'hairpin',confuse:['ahead_or_right','dangerous_dip','staggered']},
+{id:'staggered',name:'Staggered Intersection',ref:'IRC:67-2022, Fig. 15.20',shape:'tri',
+ sym:`<path d="M43.6 42.3H58.6V66.3H68.3V73.1H58.6V80.6H43.6V56.6H33.9V49.8H43.6Z" fill="${K}" fill-rule="evenodd"/>`,
+ meaning:'Side roads join from the right and then from the left, a short distance apart.',tip:'Ease off and watch for vehicles pulling out from both sides.',
+ situation:'A side road joins from the right, then another from the left a little further on.',
+ right:'Watch for side roads joining from both sides',wrong:['Crossroads ahead','Zig-zag road ahead','Your lane ends ahead'],scene:'stagger',confuse:['t_junction','gap_in_median','right_hairpin']},
+{id:'ahead_or_right',name:'Compulsory Ahead or Turn Right',ref:'IRC:67-2022, Fig. 14.44',shape:'blue',
+ sym:`<path d="M29.4 83.8C29.2 83.6 29.2 83.0 29.3 81.4C29.5 80.3 29.7 77.9 29.8 76.1C29.9 74.4 30.1 72.5 30.2 72.0C30.3 71.4 30.4 70.4 30.4 69.7C30.4 68.9 30.5 67.0 30.7 65.5C30.9 63.9 31.2 61.1 31.3 59.1C32.0 51.4 32.3 48.4 32.5 46.5C32.6 45.5 32.8 43.3 32.9 41.6C33.0 40.0 33.2 38.0 33.3 37.2C33.6 35.4 33.6 33.0 33.3 32.7C33.2 32.5 32.5 32.4 31.7 32.4C29.9 32.4 29.8 32.2 31.0 30.1C31.5 29.1 32.7 27.0 33.6 25.4C36.2 20.8 38.1 17.7 38.4 17.4C38.8 17.1 39.3 17.6 40.8 20.2C42.2 22.5 46.8 30.4 47.2 31.1C47.6 32.0 47.3 32.2 45.8 32.2C44.9 32.2 44.4 32.3 44.2 32.5C43.9 32.9 44.1 35.6 44.6 39.0C44.7 40.1 44.9 41.5 44.9 42.1C44.9 43.0 45.0 43.4 45.3 43.8L45.8 44.3 58.4 44.2C72.4 44.1 71.5 44.2 71.5 42.5C71.5 41.4 71.8 40.8 72.3 40.8C72.5 40.8 73.5 41.3 74.5 41.9C75.6 42.5 78.0 44.0 79.9 45.1C82.3 46.5 83.4 47.3 83.4 47.5C83.4 47.6 82.7 48.2 81.9 48.7C81.1 49.1 78.7 50.6 76.6 51.9C74.4 53.1 72.6 54.2 72.4 54.2C72.0 54.2 71.7 53.5 71.7 52.4C71.7 51.9 71.6 51.4 71.4 51.2C70.9 50.9 46.9 51.1 46.4 51.5C46.1 51.8 46.0 53.9 46.3 55.4C46.4 55.9 46.6 57.4 46.7 58.7C46.9 59.9 47.1 62.3 47.3 63.8C47.4 65.4 47.7 67.6 47.8 68.8C47.9 70.0 48.2 72.1 48.3 73.3C49.0 78.5 49.4 83.1 49.1 83.4C48.9 83.7 48.3 83.8 44.2 83.9C35.0 84.2 29.6 84.1 29.4 83.8Z" fill="#fff" fill-rule="evenodd"/>`,
+ meaning:'Here you may only go straight on or turn right. Turning left is not allowed.',tip:'Choose your lane early and never cut across to the left.',
+ situation:'At this junction you may go straight or turn right, but not left.',
+ right:'Go straight or turn right only',wrong:['No right turn','One-way road ahead','Keep right of the divider'],scene:'aheadRight',confuse:['t_junction','right_hairpin','width_limit']},
+{id:'restriction_end',name:'Restriction Ends',ref:'IRC:67-2022, Fig. 14.42',shape:'end',
+ sym:`<path d="M79.06 15.64A45 45 0 0 1 84.36 20.95L20.95 84.36A45 45 0 0 1 15.64 79.06Z" fill="${K}"/>`,
+ meaning:'All the limits and bans shown on earlier signs for moving vehicles, such as a speed limit, end here.',tip:'A new speed limit sign should follow within about 100 m. Until then, ride at a safe speed.',
+ situation:'The speed limit you were following stops here.',
+ right:'All earlier limits and bans end here',wrong:['No entry','No parking','Road closed'],scene:'restrEnd',confuse:['width_limit','sound_horn','gap_in_median']},
+{id:'dangerous_dip',name:'Dangerous Dip',ref:'IRC:67-2022, Fig. 15.48',shape:'tri',
+ sym:`<path d="M26.4 64.7H37.6A14.4 14.4 0 0 0 63.1 64.7H74.3V79.9H26.4Z" fill="${K}" fill-rule="evenodd"/>`,
+ meaning:'The road drops sharply and rises again just ahead.',tip:'Slow down before the dip. Water often collects at the bottom.',
+ situation:'The road drops sharply and comes back up again.',
+ right:'Slow down, the road dips ahead',wrong:['Speed breaker ahead','Steep climb ahead','Narrow bridge ahead'],scene:'dip',confuse:['loose_gravel','right_hairpin','t_junction']},
+{id:'loose_gravel',name:'Loose Gravel',ref:'IRC:67-2022, Fig. 15.53',shape:'tri',
+ sym:`<path d="M57.7 80.3C56.9 80.1 56.0 79.6 55.9 79.3C55.9 79.1 55.8 78.1 55.7 76.9C55.5 73.1 55.3 71.2 54.9 70.7C54.0 69.3 54.0 69.4 54.0 63.0C54.0 56.1 54.0 56.0 55.6 54.9C56.4 54.4 56.6 54.2 56.8 53.4C56.9 52.8 57.1 52.3 57.1 52.2C57.1 52.0 57.2 51.4 57.3 50.8C57.6 49.7 57.8 48.5 58.4 44.9C58.6 43.9 58.8 42.7 59.0 42.3C59.4 41.1 60.7 39.3 61.2 39.3C61.5 39.3 62.2 40.4 63.0 42.0L63.3 42.6 62.6 43.5C61.5 44.7 61.3 45.1 60.7 47.6C60.2 49.9 60.2 50.4 61.0 51.3L61.5 51.8 64.9 51.8C68.8 51.8 68.3 51.5 69.9 54.4C70.5 55.4 71.2 56.8 71.6 57.5C73.1 60.1 73.3 60.0 69.1 60.1C65.6 60.1 65.1 60.3 65.1 60.9C65.1 61.6 65.5 61.7 68.1 61.7C69.4 61.7 71.4 61.8 72.3 61.8L74.1 62.0 74.5 62.7C75.3 63.9 75.3 64.0 69.9 64.0C65.0 64.0 64.8 64.0 64.8 64.7C64.8 65.4 65.2 65.4 70.3 65.5C75.7 65.5 76.3 65.6 76.7 66.4C77.1 67.3 77.0 67.3 70.9 67.3C65.8 67.3 65.3 67.3 65.1 67.7C64.7 68.1 64.7 68.3 65.1 68.7C65.4 69.0 66.8 69.1 75.6 69.5C77.5 69.6 78.2 69.7 78.4 69.9C78.9 70.4 80.0 72.4 79.9 72.7C79.8 73.0 71.7 73.0 67.6 72.6C63.9 72.3 62.7 72.3 62.5 72.6C62.3 72.8 62.2 74.1 62.2 76.2L62.2 79.5 61.6 79.9C61.0 80.2 58.5 80.5 57.7 80.3ZM46.7 76.6C45.5 76.4 43.4 76.2 42.2 76.1C41.0 76.0 39.5 75.8 39.0 75.7C38.5 75.6 37.6 75.5 37.1 75.5C35.8 75.5 33.4 75.2 33.1 74.9C32.8 74.6 33.0 73.3 33.4 73.2C33.7 73.1 35.7 73.4 41.8 74.7C42.5 74.8 43.7 75.1 44.5 75.3C45.4 75.4 46.5 75.7 47.0 75.8C47.6 76.0 48.4 76.1 48.9 76.2C49.4 76.3 49.7 76.4 49.7 76.6C49.7 76.9 49.7 76.9 46.7 76.6ZM23.0 76.3C22.8 75.8 23.7 74.5 24.3 74.5C24.9 74.4 25.6 74.9 25.6 75.5C25.6 76.4 25.3 76.5 24.2 76.6C23.2 76.6 23.1 76.6 23.0 76.3ZM49.2 74.5C42.3 70.7 39.5 69.1 39.5 68.7C39.5 68.3 40.3 67.1 40.6 67.1C40.7 67.1 41.4 67.6 42.1 68.2C43.2 69.2 44.8 70.4 48.7 73.4C50.5 74.7 50.7 75.3 49.2 74.5ZM51.5 73.1C51.3 72.8 50.5 71.5 49.6 70.2C48.8 68.9 47.5 66.8 46.8 65.5C46.0 64.3 44.8 62.4 44.1 61.2C42.0 57.9 42.0 58.0 43.2 57.3C43.8 57.0 43.8 57.0 44.2 57.6C45.1 58.8 52.2 73.4 52.0 73.6C52.0 73.6 51.8 73.4 51.5 73.1ZM30.1 73.2C29.0 73.0 28.8 72.3 29.3 71.0C29.7 70.0 30.0 69.9 31.0 70.1C31.8 70.4 32.0 70.7 32.0 71.8C32.0 73.0 31.4 73.4 30.1 73.2ZM37.7 66.0C37.1 65.6 36.9 65.5 37.0 65.1C37.0 64.8 37.1 64.3 37.1 63.9C37.1 62.9 37.4 62.6 38.6 62.6C39.9 62.6 40.2 62.9 40.4 63.9C40.7 65.0 40.5 65.3 39.8 65.8C38.9 66.4 38.6 66.4 37.7 66.0ZM30.5 65.8C29.7 65.3 29.4 64.7 29.7 64.0C30.2 62.6 31.5 62.2 32.4 63.2C33.3 64.2 33.3 64.7 32.4 65.5C31.5 66.3 31.5 66.3 30.5 65.8ZM61.3 62.4C62.8 61.5 63.2 59.8 62.4 58.3C61.2 56.3 58.3 56.1 57.2 57.9C56.3 59.3 56.4 60.7 57.5 61.9C58.4 62.9 60.0 63.1 61.3 62.4ZM37.4 58.9C36.6 58.4 36.6 57.7 37.5 56.8C38.1 56.0 38.7 55.9 39.2 56.5C40.1 57.4 40.0 58.3 39.1 58.9C38.4 59.4 38.2 59.4 37.4 58.9ZM36.8 53.1L36.2 52.5 36.8 52.0C37.8 51.1 38.6 51.3 38.6 52.5C38.6 53.1 38.2 53.7 37.7 53.7C37.5 53.7 37.1 53.4 36.8 53.1ZM42.0 52.5C41.3 51.7 41.7 50.8 42.9 50.9C43.4 50.9 43.6 51.0 43.7 51.5C43.9 52.0 43.8 52.1 43.4 52.5C42.8 53.0 42.5 53.0 42.0 52.5Z" fill="${K}" fill-rule="evenodd"/>`,
+ meaning:'There are loose stones on the road surface ahead.',tip:'Slow down, avoid sudden braking or leaning, and keep your distance.',
+ situation:'Loose stones are lying on the road surface.',
+ right:'Loose stones ahead, slow down',wrong:['Slippery when wet','Road works ahead','Falling rocks ahead'],scene:'gravel',confuse:['dangerous_dip','sound_horn','staggered']},
+{id:'sound_horn',name:'Compulsory Sound Horn',ref:'IRC:67-2022, Fig. 14.59',shape:'blue',
+ sym:`<path d="M31.9 63.8C29.8 62.9 28.8 61.3 28.8 59.3C28.8 57.6 29.3 56.4 30.5 55.3C32.1 53.8 31.1 53.9 47.5 53.8C60.2 53.7 62.1 53.6 62.3 53.4C62.5 53.0 62.5 52.9 61.8 51.5C61.1 50.2 60.5 49.5 59.0 48.9C58.0 48.5 58.0 48.5 48.8 48.5C41.4 48.5 39.2 48.6 37.6 48.8C35.4 49.1 33.3 49.5 32.5 49.8C32.2 49.9 31.7 50.0 31.4 50.1C30.6 50.3 27.3 51.8 26.1 52.6C23.6 54.1 21.3 56.1 19.9 58.0C19.2 59.0 18.3 58.8 17.2 57.5C13.1 52.8 12.6 44.3 16.0 38.4C16.8 37.0 18.4 35.4 19.0 35.4C19.1 35.4 20.0 36.2 20.9 37.1C25.0 41.2 29.0 43.5 33.9 44.6C34.6 44.7 35.7 45.0 36.2 45.1C37.0 45.4 39.0 45.4 48.0 45.5C54.0 45.6 59.2 45.7 59.7 45.8C61.7 46.3 64.0 48.2 65.1 50.4C65.4 51.1 65.9 52.4 65.9 52.8C65.9 53.5 66.5 53.8 68.3 53.8C69.3 53.8 70.2 53.7 70.3 53.6C70.4 53.6 70.7 53.1 71.0 52.5C73.2 48.3 78.2 46.7 82.4 49.0C85.3 50.5 87.0 53.7 86.5 56.7C86.0 59.7 84.2 61.9 81.3 63.1C76.9 64.8 72.0 62.5 70.6 57.9C70.3 57.0 70.1 56.9 68.3 56.8C66.2 56.7 66.0 56.8 65.4 58.3C64.3 61.1 62.0 63.0 58.9 63.9C57.7 64.3 57.2 64.3 45.3 64.3L32.8 64.2 31.9 63.8ZM56.1 61.2C57.8 61.2 57.9 61.2 59.4 60.4C60.5 59.9 61.0 59.5 61.4 59.0C62.0 58.2 62.1 57.2 61.6 56.9C61.4 56.9 55.4 56.8 47.6 56.8C32.6 56.8 33.2 56.8 32.5 57.8C31.9 58.7 32.2 60.5 33.1 61.0C33.7 61.3 48.1 61.5 56.1 61.2Z" fill="#fff" fill-rule="evenodd"/>`,
+ meaning:'You must sound your horn here, usually before a blind bend.',tip:'Honk once, keep left and be ready for oncoming traffic.',
+ situation:'There is a blind bend ahead and you must use your horn here.',
+ right:'You must sound your horn here',wrong:['Horn not allowed','Railway crossing ahead','Loudspeakers ahead'],scene:'horn',confuse:['restriction_end','width_limit','right_hairpin']},
+{id:'gap_in_median',name:'Gap in Median',ref:'IRC:67-2022, Fig. 15.32',shape:'tri',
+ sym:`<path d="M33.0 82.9C32.8 82.7 32.7 79.5 32.7 64.1L32.7 45.5 33.7 43.9C34.3 42.9 35.0 41.6 35.5 40.8C37.5 37.1 37.5 37.1 37.9 37.5C38.2 37.8 38.2 82.7 37.9 83.0C37.6 83.4 33.3 83.3 33.0 82.9ZM44.6 82.9C44.3 82.7 44.3 81.7 44.4 73.3L44.4 64.0 44.9 63.0C46.2 60.3 47.7 59.3 50.3 59.3C52.2 59.3 53.5 59.9 54.6 61.3C56.1 63.0 56.1 63.0 56.2 73.3C56.2 81.9 56.2 82.5 55.9 82.9C55.6 83.2 55.3 83.2 50.3 83.2C45.6 83.2 44.8 83.2 44.6 82.9ZM62.6 82.8C62.4 82.5 62.2 37.1 62.5 37.1C62.9 37.1 63.7 38.2 64.6 40.1C64.9 40.7 65.4 41.7 65.9 42.4C66.3 43.1 66.9 44.1 67.1 44.6L67.6 45.5 67.7 64.0C67.8 78.7 67.7 82.6 67.5 82.8C67.3 83.1 62.9 83.2 62.6 82.8ZM47.8 51.3C46.4 50.6 45.0 49.0 44.6 47.7C44.4 47.0 44.3 45.0 44.2 36.0L44.1 25.1 44.7 24.0C45.0 23.4 45.6 22.3 46.1 21.5C46.5 20.8 47.1 19.6 47.5 19.0C47.9 18.4 48.2 17.8 48.2 17.6C48.2 17.5 48.8 16.5 49.6 15.3C50.2 14.4 50.7 14.9 52.5 18.4C52.9 19.2 53.9 21.0 54.6 22.3L56.0 24.8 56.0 35.6C56.0 46.9 56.0 47.6 55.3 48.7C53.7 51.4 50.4 52.6 47.8 51.3Z" fill="${K}" fill-rule="evenodd"/>`,
+ meaning:'There is an opening in the road divider ahead.',tip:'Watch for vehicles crossing or turning through the gap.',
+ situation:'There is an opening in the divider where vehicles can cross or turn.',
+ right:'There is an opening in the divider ahead',wrong:['Road narrows ahead','Two-way traffic ahead','Lane closed ahead'],scene:'median',confuse:['staggered','t_junction','width_limit']},
+{id:'width_limit',name:'Width Limit',ref:'IRC:67-2022, Fig. 14.38',shape:'circ',
+ sym:`<path d="M30.4 67.6C29.9 67.2 29.9 66.6 30.2 65.4C31.7 59.4 33.7 56.2 39.1 50.9C45.2 45.0 45.6 44.5 46.4 42.3C46.9 40.8 46.9 40.2 46.4 39.0C45.4 36.3 42.7 35.6 40.9 37.6C39.9 38.6 39.8 38.7 39.5 40.2C39.3 41.0 39.1 41.7 39.0 41.8C38.8 42.1 36.1 41.9 32.9 41.4L30.8 41.1 30.9 39.8C31.0 37.3 32.2 34.3 33.7 32.6C35.9 30.1 38.2 29.3 43.1 29.3C47.8 29.3 50.4 30.2 52.4 32.4C54.4 34.7 55.1 36.6 55.1 40.1C55.1 45.8 53.0 49.2 45.9 55.3C43.9 57.1 42.6 58.5 42.9 58.8C43.0 58.9 45.7 59.0 49.0 59.1C52.4 59.1 55.0 59.3 55.2 59.4C55.5 59.6 55.5 67.3 55.2 67.6C54.8 68.0 30.9 67.9 30.4 67.6ZM59.8 67.6C59.5 67.3 59.5 58.6 59.8 58.3C60.2 57.9 61.9 58.0 62.4 58.4L62.9 58.8 63.7 58.3C64.8 57.7 65.6 57.7 66.7 58.5L67.6 59.1 68.6 58.5C70.2 57.4 71.7 57.8 72.4 59.5C72.8 60.2 72.8 60.8 72.9 63.8C73.0 66.4 72.9 67.4 72.7 67.6C72.5 67.9 70.4 68.0 70.0 67.6C69.9 67.5 69.8 66.5 69.8 64.5C69.8 61.9 69.8 61.6 69.5 61.3C69.0 60.9 68.3 61.0 68.0 61.5C67.9 61.7 67.8 63.1 67.7 64.6C67.6 66.1 67.5 67.5 67.4 67.6C67.2 67.9 65.2 67.9 64.9 67.6C64.8 67.5 64.7 66.5 64.7 64.6C64.7 61.6 64.6 61.0 63.7 61.0C62.9 61.0 62.7 61.6 62.7 64.6C62.7 66.5 62.6 67.5 62.5 67.6C62.2 67.9 60.1 67.9 59.8 67.6ZM84.8 55.4C84.1 54.9 82.6 54.1 81.6 53.5C80.6 52.9 79.0 52.0 78.1 51.5C77.2 51.0 76.5 50.4 76.4 50.3C76.4 50.0 77.0 49.6 78.4 48.8C79.4 48.2 81.7 47.0 83.3 46.0C85.0 45.1 86.4 44.4 86.6 44.4C86.9 44.6 86.9 55.6 86.6 56.0C86.3 56.3 86.4 56.3 84.8 55.4ZM13.8 55.5C13.7 55.2 13.6 50.3 13.7 46.1C13.7 44.7 13.8 44.1 14.0 44.1C14.2 44.0 15.5 44.6 21.0 47.9C23.9 49.5 24.2 49.8 24.1 50.1C24.1 50.3 23.1 50.9 22.0 51.5C20.9 52.1 19.7 52.7 19.4 53.0C18.1 53.8 14.3 55.8 14.1 55.8C14.0 55.8 13.9 55.7 13.8 55.5Z" fill="${K}" fill-rule="evenodd"/>`,
+ meaning:'Vehicles wider than the width shown cannot go past this point.',tip:'Your two-wheeler fits, but expect wide vehicles to stop or turn here.',
+ situation:'Wide vehicles cannot fit through the gap ahead.',
+ right:'Vehicles wider than 2 m cannot pass',wrong:['Road narrows ahead','Height limit 2 m','Keep a 2 m gap'],scene:'width',confuse:['gap_in_median','restriction_end','ahead_or_right']}
+];
+const BYID=Object.fromEntries(SIGNS.map(s=>[s.id,s]));
+const IDX=Object.fromEntries(SIGNS.map((s,i)=>[s.id,i]));
+const DESIGN=SIGNS.map((s,i)=>s.alt?i:-1).filter(i=>i>=0);
+
+function signSVG(s,forImg,alt){
+  if(s.mk)return mkIcon(s);
+  const base=s.shape==='tri'?`<path d="M50 9 93 86H7Z" fill="#fff" stroke="${RED}" stroke-width="9" stroke-linejoin="round"/>`
+    :s.shape==='circ'?`<circle cx="50" cy="50" r="42" fill="#fff" stroke="${RED}" stroke-width="9"/>`
+    :s.shape==='blue'?`<circle cx="50" cy="50" r="46" fill="#fff" stroke="#9aa0a8" stroke-width=".8"/><circle cx="50" cy="50" r="43.5" fill="#24419a"/>`
+    :`<circle cx="50" cy="50" r="45" fill="#fff" stroke="#555" stroke-width="1.2"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"${forImg?' width="200" height="200"':' aria-hidden="true"'}>${base}${alt&&s.alt?s.alt:s.sym}</svg>`;
+}
+const toImg=svg=>{const i=new Image();i.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);return i};
+const IMG=SIGNS.map(s=>toImg(signSVG(s,true)));
+const IMGR=SIGNS.map(s=>s.alt?toImg(signSVG(s,true,true)):null);
+const WHAT_EN={t_junction:'Riding straight on puts you in the path of main-road traffic.',right_hairpin:'Too fast into the hairpin, and the bike runs wide off the road.',staggered:'A car pulls out of the side road right in front of you.',ahead_or_right:'Turning left here takes you into traffic coming the other way.',restriction_end:'Braking hard for no reason, and the vehicle behind nearly hits you.',dangerous_dip:'Hit the dip fast, and the bike bounces and loses balance.',loose_gravel:'Brake hard on loose gravel, and the wheels slide out.',sound_horn:"No horn before the blind bend, and the car coming round can't hear you.",gap_in_median:'A car turning through the gap cuts into your lane.',width_limit:'A wide truck stops suddenly at the narrow gap, right in front of you.'};
+const WHAT_HI={t_junction:'सीधे चलते रहने पर आप मुख्य सड़क के ट्रैफ़िक के रास्ते में आ जाते हैं।',right_hairpin:'हेयरपिन मोड़ पर तेज़ी से जाने पर बाइक सड़क से बाहर निकल जाती है।',staggered:'साइड रोड से एक कार ठीक आपके सामने निकल आती है।',ahead_or_right:'यहाँ बाएँ मुड़ने पर आप सामने से आते ट्रैफ़िक में पहुँच जाते हैं।',restriction_end:'बिना वजह ज़ोर से ब्रेक लगाने पर पीछे वाला वाहन लगभग टकरा जाता है।',dangerous_dip:'गड्ढे में तेज़ी से जाने पर बाइक उछलती है और संतुलन बिगड़ जाता है।',loose_gravel:'ढीली बजरी पर ज़ोर से ब्रेक लगाने पर पहिए फिसल जाते हैं।',sound_horn:'अंधे मोड़ से पहले हॉर्न न बजाने पर सामने से आने वाली कार को पता नहीं चलता।',gap_in_median:'डिवाइडर के खुले रास्ते से मुड़ती कार आपकी लेन में आ जाती है।',width_limit:'संकरी जगह पर एक चौड़ा ट्रक अचानक ठीक आपके सामने रुक जाता है।'};
+SIGNS.forEach(s=>{s.what=WHAT_EN[s.id];if(SIGN_HI[s.id])SIGN_HI[s.id].what=WHAT_HI[s.id]});
+/* ---------- road markings for Level 6 "Eyes on the lines" (checked against IRC:35-2015) ----------
+   mk = how the road is drawn; ahead = vehicle in front; what/cqAt/cqSnd = 'What could happen' scene (only where the usual wrong choice is risky) */
+const MARKS=[
+{id:'mk_broken_centre',name:"Broken centre line",ref:"IRC:35-2015, cl. 3.1.1, Table 4.3",mk:'broken',ahead:'truck',
+ situation:"A slow truck is ahead of you.",
+ right:"Overtake only when the road ahead is clear",wrong:["No overtaking on this stretch","Overtake from the left side","It marks a lane for two-wheelers"],
+ meaning:"A broken line in the centre separates the two directions of traffic. You may cross it to overtake, but only when you can see the road ahead is clear.",
+ tip:"Overtake on the right, and get back into your lane well before any oncoming vehicle."},
+{id:'mk_solid_centre',name:"Solid centre line (no overtaking)",ref:"IRC:35-2015, cl. 4.3.2",mk:'solid',ahead:'truck',
+ situation:"A slow truck is ahead of you.",
+ right:"Stay behind it and don't cross the line",wrong:["Overtake quickly if nothing is coming","Overtake from the left side","Only cars must stay behind, not two-wheelers"],
+ meaning:"A solid centre line marks a no-overtaking stretch, usually on bends, hills and other places where you can't see far ahead. It must not be crossed.",
+ tip:"The rule covers two-wheelers too. Wait until the line turns broken.",
+ what:"You cross the solid line where you can't see far, and an oncoming car appears right in front of you.",cqAt:1.4,cqSnd:'honk'},
+{id:'mk_double_solid',name:"Double solid centre line",ref:"IRC:35-2015, cl. 4.3.2",mk:'double',ahead:'truck',
+ situation:"A slow truck is ahead of you.",
+ right:"Never cross it, stay in your lane",wrong:["Cross it only to overtake","Cross it only to turn right","It marks the edge of the road"],
+ meaning:"Two solid lines in the centre must not be crossed by traffic from either side.",
+ tip:"Turn right only where the lines break, at a junction or a gap in the median.",
+ what:"Crossing the double line puts you head-on with traffic that never expects anyone there.",cqAt:1.4,cqSnd:'honk'},
+{id:'mk_combo_broken',name:"Solid and broken line, broken on your side",ref:"IRC:35-2015, cl. 4.3.5",mk:'comboBroken',ahead:'truck',
+ situation:"A slow truck is ahead of you.",
+ right:"You may overtake if the road ahead is clear",wrong:["No overtaking for you here","Only traffic from the other side may overtake","Overtake from the left side"],
+ meaning:"When a solid line and a broken line run side by side, the line nearer to you decides. The broken line is on your side, so you may cross it to overtake when it is safe.",
+ tip:"Traffic on the other side faces the solid line and may not overtake."},
+{id:'mk_combo_solid',name:"Solid and broken line, solid on your side",ref:"IRC:35-2015, cl. 4.3.5",mk:'comboSolid',ahead:'truck',
+ situation:"A slow truck is ahead of you.",
+ right:"Stay behind, you may not cross",wrong:["You may cross because one line is broken","Overtake if the road ahead is clear","Overtake from the left side"],
+ meaning:"When a solid line and a broken line run side by side, the line nearer to you decides. The solid line is on your side, so you may not overtake.",
+ tip:"The broken line is for traffic coming the other way, which can see further ahead.",
+ what:"You pull out across the solid line, and an oncoming car appears from the stretch you couldn't see.",cqAt:1.4,cqSnd:'honk'},
+{id:'mk_stop_line',name:"Stop line at a signal",ref:"IRC:35-2015, cl. 6.1.3, 11.3.2",mk:'stop',
+ situation:"The signal ahead is red.",
+ right:"Stop behind the solid white line",wrong:["Stop next to the signal pole","Stop on the zebra if there is space","Slow down, and go if no one is crossing"],
+ meaning:"At a signal, the solid white line across your lane is where you must stop. The zebra crossing beyond it belongs to people on foot.",
+ tip:"Stop behind the line even when other riders creep onto the zebra.",
+ what:"Going on red takes you straight into cross traffic that has the green.",cqAt:1.4,cqSnd:'honk'},
+{id:'mk_hatched',name:"Hatched area (diagonal stripes)",ref:"IRC:35-2015, cl. 7.2.1",mk:'hatch',ahead:'queue',
+ situation:"Traffic is slow, and the striped area beside you is empty.",
+ right:"Keep out of it and stay in your lane",wrong:["Use it to get past the slow traffic","It is a parking area for two-wheelers","Ride on it only when turning right"],
+ meaning:"Diagonal or chevron stripes mark an area set aside that traffic should keep out of, often before a traffic island or where lanes split.",
+ tip:"Don't use it to skip a queue. Nobody expects a vehicle there.",
+ what:"The striped area ends at a raised island, and you have to cut back into the queue at the last moment.",cqAt:1.4,cqSnd:'skid'},
+{id:'mk_box_junction',name:"Yellow box junction",ref:"IRC:35-2015, cl. 9.1.11, Fig. 9.2",mk:'box',ahead:'queue',
+ situation:"Your signal is green, but traffic beyond the junction isn't moving.",
+ right:"Wait before the box until your exit is clear",wrong:["Go in, the signal is green","Stop inside the box so you are ready","Only cars must keep out, not two-wheelers"],
+ meaning:"No vehicle may stop inside a yellow box junction. Enter it only when there is room for you to get out on the other side.",
+ tip:"A green signal is not enough. If you would end up stuck in the box, wait.",
+ what:"You get stuck in the box when the signals change, and cross traffic can't get past you.",cqAt:1.5,cqSnd:'honk'}
+];
+Object.assign(SIGN_HI,{
+ mk_broken_centre:{name:"बीच की टूटी लाइन",situation:"आपके आगे एक धीमा ट्रक है।",right:"आगे सड़क साफ़ हो तभी ओवरटेक करें",wrong:["इस हिस्से में ओवरटेक मना है","बाईं ओर से ओवरटेक करें","यह दोपहिया वाहनों की लेन है"],
+  meaning:"बीच की टूटी लाइन दोनों दिशाओं के ट्रैफ़िक को अलग करती है। ओवरटेक के लिए आप इसे पार कर सकते हैं, लेकिन तभी जब आगे सड़क साफ़ दिखे।",tip:"दाईं ओर से ओवरटेक करें और सामने से आते किसी भी वाहन से काफ़ी पहले अपनी लेन में लौट आएँ।"},
+ mk_solid_centre:{name:"बीच की सीधी लाइन (ओवरटेक मना)",situation:"आपके आगे एक धीमा ट्रक है।",right:"उसके पीछे रहें, लाइन पार न करें",wrong:["सामने कुछ न आ रहा हो तो जल्दी ओवरटेक करें","बाईं ओर से ओवरटेक करें","सिर्फ़ कारें पीछे रहें, दोपहिया नहीं"],
+  meaning:"बीच की सीधी लाइन ओवरटेक-मना वाला हिस्सा बताती है, आमतौर पर मोड़, चढ़ाई और ऐसी जगहों पर जहाँ आगे दूर तक नहीं दिखता। इसे पार नहीं करना चाहिए।",tip:"यह नियम दोपहिया पर भी लागू है। लाइन के टूटी होने तक इंतज़ार करें।",
+  what:"आप वहाँ सीधी लाइन पार करते हैं जहाँ दूर तक नहीं दिखता, और सामने से एक कार ठीक आपके आगे आ जाती है।"},
+ mk_double_solid:{name:"बीच की दोहरी सीधी लाइन",situation:"आपके आगे एक धीमा ट्रक है।",right:"इसे कभी पार न करें, अपनी लेन में रहें",wrong:["सिर्फ़ ओवरटेक करने के लिए पार करें","सिर्फ़ दाएँ मुड़ने के लिए पार करें","यह सड़क का किनारा बताती है"],
+  meaning:"बीच की दो सीधी लाइनों को किसी भी ओर का ट्रैफ़िक पार नहीं कर सकता।",tip:"दाएँ सिर्फ़ वहीं मुड़ें जहाँ लाइनें टूटती हैं, किसी चौराहे या डिवाइडर के खुले रास्ते पर।",
+  what:"दोहरी लाइन पार करने पर आप सीधे उस ट्रैफ़िक के सामने आ जाते हैं जिसे वहाँ किसी के होने की उम्मीद नहीं होती।"},
+ mk_combo_broken:{name:"सीधी और टूटी लाइन, टूटी आपकी ओर",situation:"आपके आगे एक धीमा ट्रक है।",right:"आगे सड़क साफ़ हो तो ओवरटेक कर सकते हैं",wrong:["यहाँ आपके लिए ओवरटेक मना है","सिर्फ़ दूसरी ओर का ट्रैफ़िक ओवरटेक कर सकता है","बाईं ओर से ओवरटेक करें"],
+  meaning:"जब सीधी और टूटी लाइन साथ-साथ चलती हैं, तो आपके पास वाली लाइन तय करती है। टूटी लाइन आपकी ओर है, इसलिए सुरक्षित होने पर आप ओवरटेक के लिए इसे पार कर सकते हैं।",tip:"दूसरी ओर के ट्रैफ़िक के सामने सीधी लाइन है, वे ओवरटेक नहीं कर सकते।"},
+ mk_combo_solid:{name:"सीधी और टूटी लाइन, सीधी आपकी ओर",situation:"आपके आगे एक धीमा ट्रक है।",right:"पीछे रहें, आप लाइन पार नहीं कर सकते",wrong:["एक लाइन टूटी है, इसलिए पार कर सकते हैं","आगे सड़क साफ़ हो तो ओवरटेक करें","बाईं ओर से ओवरटेक करें"],
+  meaning:"जब सीधी और टूटी लाइन साथ-साथ चलती हैं, तो आपके पास वाली लाइन तय करती है। सीधी लाइन आपकी ओर है, इसलिए आप ओवरटेक नहीं कर सकते।",tip:"टूटी लाइन सामने से आने वाले ट्रैफ़िक के लिए है, जिन्हें आगे दूर तक दिखता है।",
+  what:"आप सीधी लाइन पार करके निकलते हैं, और जो हिस्सा आपको दिख नहीं रहा था वहाँ से सामने से एक कार आ जाती है।"},
+ mk_stop_line:{name:"सिग्नल पर स्टॉप लाइन",situation:"आगे सिग्नल लाल है।",right:"सफ़ेद सीधी लाइन के पीछे रुकें",wrong:["सिग्नल के खंभे के पास रुकें","जगह हो तो ज़ेबरा पर रुकें","धीमे हों, कोई पार न कर रहा हो तो चले जाएँ"],
+  meaning:"सिग्नल पर आपकी लेन के आर-पार बनी सफ़ेद सीधी लाइन वह जगह है जहाँ आपको रुकना है। उसके आगे का ज़ेबरा क्रॉसिंग पैदल चलने वालों का है।",tip:"दूसरे राइडर ज़ेबरा पर चढ़ जाएँ, तब भी आप लाइन के पीछे ही रुकें।",
+  what:"लाल बत्ती पर आगे बढ़ने से आप सीधे उस ट्रैफ़िक में पहुँच जाते हैं जिसकी बत्ती हरी है।"},
+ mk_hatched:{name:"तिरछी धारियों वाला हिस्सा",situation:"ट्रैफ़िक धीमा है और आपके बगल में धारियों वाला हिस्सा खाली है।",right:"इससे दूर रहें और अपनी लेन में रहें",wrong:["धीमे ट्रैफ़िक से आगे निकलने के लिए इस पर चलें","यह दोपहिया की पार्किंग की जगह है","इस पर सिर्फ़ दाएँ मुड़ते समय चलें"],
+  meaning:"तिरछी या शेवरॉन धारियाँ ऐसा हिस्सा बताती हैं जिससे ट्रैफ़िक को दूर रहना है, अक्सर किसी ट्रैफ़िक आइलैंड से पहले या जहाँ लेनें अलग होती हैं।",tip:"कतार से आगे निकलने के लिए इसका इस्तेमाल न करें। वहाँ किसी वाहन की उम्मीद कोई नहीं करता।",
+  what:"धारियों वाला हिस्सा एक ऊँचे आइलैंड पर खत्म होता है, और आपको आखिरी पल में कतार में वापस घुसना पड़ता है।"},
+ mk_box_junction:{name:"पीला बॉक्स जंक्शन",situation:"आपकी बत्ती हरी है, लेकिन चौराहे के आगे ट्रैफ़िक रुका हुआ है।",right:"निकलने की जगह होने तक बॉक्स से पहले रुकें",wrong:["अंदर जाएँ, बत्ती हरी है","तैयार रहने के लिए बॉक्स के अंदर रुकें","सिर्फ़ कारें बाहर रहें, दोपहिया नहीं"],
+  meaning:"पीले बॉक्स जंक्शन के अंदर कोई वाहन रुक नहीं सकता। इसमें तभी जाएँ जब दूसरी ओर निकलने की जगह हो।",tip:"सिर्फ़ हरी बत्ती काफ़ी नहीं है। अगर आप बॉक्स में फँस सकते हैं, तो रुकें।",
+  what:"बत्ती बदलते समय आप बॉक्स में फँस जाते हैं, और आड़ा ट्रैफ़िक आपके कारण निकल नहीं पाता।"}
+});
+MARKS.forEach(m=>{BYID[m.id]=m});
+const MK_IDX=Object.fromEntries(MARKS.map((m,i)=>[m.id,i]));
+/* ---------- Road test wording: 'What does this sign / marking mean?', worded differently from every practice level ---------- */
+const TESTQ={
+ t_junction:["The road you are on ends at a major road ahead",["A crossroads is ahead","The road ahead is closed","A side road joins from the left"],
+  "आप जिस सड़क पर हैं, वह आगे एक मुख्य सड़क पर खत्म होती है",["आगे चौराहा है","आगे सड़क बंद है","बाईं ओर से एक साइड रोड मिलती है"]],
+ right_hairpin:["A very sharp bend to the right is ahead",["You may make a U-turn ahead","A gentle curve to the right is ahead","The road becomes one-way ahead"],
+  "आगे दाईं ओर बहुत तीखा मोड़ है",["आगे आप U-टर्न ले सकते हैं","आगे दाईं ओर हल्का मोड़ है","आगे सड़क एकतरफ़ा हो जाती है"]],
+ staggered:["Side roads join from the right and then from the left",["The road zig-zags ahead","Two lanes merge into one ahead","A crossroads is ahead"],
+  "पहले दाईं ओर से, फिर बाईं ओर से साइड रोड मिलती हैं",["आगे सड़क टेढ़ी-मेढ़ी है","आगे दो लेन मिलकर एक हो जाती हैं","आगे चौराहा है"]],
+ ahead_or_right:["Only straight ahead or a right turn is allowed",["Right turns are not allowed","The road ahead is one-way","Keep to the right of the divider"],
+  "केवल सीधे जाना या दाएँ मुड़ना अनुमत है",["दाएँ मुड़ना मना है","आगे की सड़क एकतरफ़ा है","डिवाइडर के दाईं ओर रहें"]],
+ restriction_end:["Earlier speed limits and restrictions no longer apply",["Entry is not allowed","The road is closed to all vehicles","Parking is not allowed"],
+  "पहले की गति सीमा और पाबंदियाँ अब लागू नहीं हैं",["प्रवेश मना है","सड़क सभी वाहनों के लिए बंद है","पार्किंग मना है"]],
+ dangerous_dip:["The road dips sharply ahead",["There is a speed breaker ahead","A steep hill is ahead","A narrow bridge is ahead"],
+  "आगे सड़क अचानक नीचे जाती है",["आगे स्पीड ब्रेकर है","आगे खड़ी चढ़ाई है","आगे संकरा पुल है"]],
+ loose_gravel:["Loose stones are on the road ahead",["The road is slippery when wet","Road work is going on ahead","Rocks may fall from the hillside"],
+  "आगे सड़क पर ढीले पत्थर हैं",["गीली होने पर सड़क फिसलन भरी है","आगे सड़क का काम चल रहा है","पहाड़ी से पत्थर गिर सकते हैं"]],
+ sound_horn:["Using the horn is compulsory here",["Using the horn is not allowed here","A railway crossing is ahead","A hospital zone is ahead"],
+  "यहाँ हॉर्न बजाना अनिवार्य है",["यहाँ हॉर्न बजाना मना है","आगे रेलवे क्रॉसिंग है","आगे अस्पताल क्षेत्र है"]],
+ gap_in_median:["The central divider has an opening ahead",["The road gets narrower ahead","Traffic in both directions shares the road ahead","One lane is closed ahead"],
+  "आगे बीच के डिवाइडर में खुला रास्ता है",["आगे सड़क संकरी हो जाती है","आगे दोनों दिशाओं का ट्रैफ़िक एक ही सड़क पर है","आगे एक लेन बंद है"]],
+ width_limit:["Vehicles more than 2 metres wide may not go further",["The road narrows to 2 metres","Vehicles more than 2 metres high may not go further","Keep 2 metres from the vehicle ahead"],
+  "2 मीटर से अधिक चौड़े वाहन आगे नहीं जा सकते",["सड़क 2 मीटर चौड़ी रह जाती है","2 मीटर से अधिक ऊँचे वाहन आगे नहीं जा सकते","आगे वाले वाहन से 2 मीटर दूरी रखें"]],
+ mk_broken_centre:["You may cross this line to overtake when it is safe",["You must never cross this line","It marks a lane only for two-wheelers","It marks the edge of the road"],
+  "सुरक्षित होने पर ओवरटेक के लिए इस लाइन को पार कर सकते हैं",["इस लाइन को कभी पार नहीं करना चाहिए","यह सिर्फ़ दोपहिया वाहनों की लेन बताती है","यह सड़क का किनारा बताती है"]],
+ mk_solid_centre:["Overtaking across this line is not allowed",["You may cross it if no vehicle is coming","It applies to cars but not to two-wheelers","It marks a lane for slow vehicles"],
+  "इस लाइन को पार करके ओवरटेक करना मना है",["सामने से कोई न आ रहा हो तो पार कर सकते हैं","यह कारों पर लागू है, दोपहिया पर नहीं","यह धीमे वाहनों की लेन बताती है"]],
+ mk_double_solid:["Traffic from neither side may cross these lines",["You may cross them only to overtake","You may cross them only to turn right","They mark the edge of the road"],
+  "किसी भी ओर का ट्रैफ़िक इन लाइनों को पार नहीं कर सकता",["सिर्फ़ ओवरटेक के लिए पार कर सकते हैं","सिर्फ़ दाएँ मुड़ने के लिए पार कर सकते हैं","ये सड़क का किनारा बताती हैं"]],
+ mk_combo_broken:["Traffic on your side may cross to overtake when it is safe",["Nobody may cross these lines","Only traffic from the other side may cross","Two-wheelers may cross, cars may not"],
+  "आपकी ओर का ट्रैफ़िक सुरक्षित होने पर ओवरटेक के लिए पार कर सकता है",["इन लाइनों को कोई पार नहीं कर सकता","सिर्फ़ दूसरी ओर का ट्रैफ़िक पार कर सकता है","दोपहिया पार कर सकते हैं, कारें नहीं"]],
+ mk_combo_solid:["Traffic on your side may not cross to overtake",["You may cross because one line is broken","Both sides may overtake when the road is clear","Only two-wheelers may cross"],
+  "आपकी ओर का ट्रैफ़िक ओवरटेक के लिए पार नहीं कर सकता",["एक लाइन टूटी है, इसलिए पार कर सकते हैं","सड़क साफ़ हो तो दोनों ओर से ओवरटेक कर सकते हैं","सिर्फ़ दोपहिया पार कर सकते हैं"]],
+ mk_stop_line:["When the signal is red, stop behind this line",["Stop anywhere before the signal pole","Stop on the zebra if there is space","Slow down here, stopping is optional"],
+  "लाल बत्ती होने पर इस लाइन के पीछे रुकें",["सिग्नल के खंभे से पहले कहीं भी रुकें","जगह हो तो ज़ेबरा पर रुकें","यहाँ धीमे हों, रुकना ज़रूरी नहीं"]],
+ mk_hatched:["Traffic should keep off this striped area",["It is a lane for passing slow traffic","It is parking for two-wheelers","It may be used for turning right"],
+  "ट्रैफ़िक को इस धारियों वाले हिस्से से दूर रहना चाहिए",["यह धीमे ट्रैफ़िक से आगे निकलने की लेन है","यह दोपहिया की पार्किंग है","इसे दाएँ मुड़ने के लिए इस्तेमाल कर सकते हैं"]],
+ mk_box_junction:["Do not stop inside the yellow box",["Wait inside the box for the green signal","Only cars must keep out of the box","Enter the box whenever the signal is green"],
+  "पीले बॉक्स के अंदर न रुकें",["हरी बत्ती के लिए बॉक्स के अंदर इंतज़ार करें","सिर्फ़ कारें बॉक्स से बाहर रहें","बत्ती हरी हो तो बॉक्स में कभी भी जाएँ"]]
+};
+for(const x of [...SIGNS,...MARKS]){const q=TESTQ[x.id];x.tRight=q[0];x.tWrong=q[1];if(SIGN_HI[x.id]){SIGN_HI[x.id].tRight=q[2];SIGN_HI[x.id].tWrong=q[3]}}
+
+
+/* small top-down icon of each marking (used where a sign picture would go) */
+function mkIcon(m){
+  const W_='#fff',Y_='#f2c200',bg=`<rect x="4" y="4" width="92" height="92" rx="14" fill="${RD}"/>`;
+  const V=(x,dash)=>`<path d="M${x} 6V94" stroke="${W_}" stroke-width="4"${dash?' stroke-dasharray="12 9"':''}/>`;
+  const arrow=x=>`<path d="M${x} 74V58M${x-6} 64l6-7 6 7" stroke="${W_}" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
+  let g='';
+  switch(m.mk){
+    case 'broken':g=V(50,1);break;
+    case 'solid':g=V(50);break;
+    case 'double':g=V(45)+V(55);break;
+    case 'comboBroken':g=V(45,1)+V(55);break;
+    case 'comboSolid':g=V(45)+V(55,1);break;
+    case 'stop':g=`<rect x="8" y="70" width="42" height="6" fill="${W_}"/>`+[0,1,2,3,4,5].map(i=>`<rect x="${10+i*14}" y="34" width="8" height="28" fill="${W_}"/>`).join('');break;
+    case 'hatch':g=`<clipPath id="hwc"><path d="M50 92 28 36H72Z"/></clipPath><g clip-path="url(#hwc)" stroke="${W_}" stroke-width="3">`+[0,1,2,3,4,5,6].map(i=>`<path d="M20 ${96-i*10}l60 -34"/>`).join('')+`</g><path d="M50 92 28 36H72Z" fill="none" stroke="${W_}" stroke-width="3" stroke-linejoin="round"/><rect x="28" y="8" width="44" height="26" rx="5" fill="#7fa35f"/>`;break;
+    case 'box':g=`<clipPath id="bxc"><rect x="14" y="14" width="72" height="72"/></clipPath><rect x="14" y="14" width="72" height="72" fill="none" stroke="${Y_}" stroke-width="4"/><g clip-path="url(#bxc)" stroke="${Y_}" stroke-width="3">`+[-60,-40,-20,0,20,40,60].map(o=>`<path d="M${14+o} 14l72 72M${86+o} 14l-72 72"/>`).join('')+'</g>';break;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" aria-hidden="true">${bg}${g}</svg>`;
+}
+
+/* top-down explainer (mode 'right') and 'What could happen' (mode 'wrong') scenes */
+function mkScene(m,mode){
+  const W_='#fff',Y_='#f2c200',ok=mode==='right';
+  const edges=(a=64,b=136)=>`<rect x="${a}" y="-5" width="${b-a}" height="130" fill="${RD}"/><path d="M${a+2} -5V125M${b-2} -5V125" stroke="${W_}" stroke-width="1.2"/>`;
+  const L=(x,dash,y0=-5,y1=125)=>`<path d="M${x} ${y0}V${y1}" stroke="${W_}" stroke-width="1.6"${dash?' stroke-dasharray="6 5"':''}/>`;
+  const centre=k=>k==='broken'?L(100,1):k==='solid'?L(100):k==='double'?L(98,0)+L(102,0):k==='comboBroken'?L(98,1)+L(102):k==='comboSolid'?L(98)+L(102,1):'';
+  const truck=truckR('#c8752a');
+  switch(m.mk){
+    case 'broken':case 'comboBroken':
+      return edges()+centre(m.mk)+mover(truck,'M82 100V40','4.4')+mover(BIKE,'M82 132V104Q82 92 116 84V54Q116 42 82 34V-12','4.4');
+    case 'solid':case 'double':case 'comboSolid':
+      if(ok)return edges()+centre(m.mk)+mover(truck,'M82 92V30','4.4')+mover(BIKE,'M82 128V66','4.4');
+      return edges()+centre(m.mk)+once(truck,'M82 74V60','1.5')+skidMark('M114 92V74',.85,.5)+once(BIKE,'M82 125V100Q84 90 114 82V70','1.5',DECEL)+once(car('#3d6fd1'),'M118 -12V60','1.5',DECEL)+burst(134,58,1.4);
+    case 'stop':{
+      const base=edges()+`<rect x="-5" y="18" width="210" height="34" fill="${RD}"/><path d="M-5 35H64M136 35H205" stroke="${W_}" stroke-width="1.2" stroke-dasharray="6 5"/>`+`<rect x="64" y="72" width="36" height="3" fill="${W_}"/>`+[0,1,2,3,4,5,6,7,8].map(i=>`<rect x="${65+i*8}" y="56" width="4" height="12" fill="${W_}"/>`).join('')+`<rect x="52" y="52" width="7" height="16" rx="2" fill="#1d1f23"/><circle cx="55.5" cy="56" r="2.2" fill="#ff3b30"/><circle cx="55.5" cy="64" r="2.2" fill="#3a3d43"/>`;
+      if(ok)return base+mover(car('#e0a530'),'M-12 27H212','3.2')+mover(car('#3d6fd1'),'M212 43H-12','3.6','begin="-1.5s"')+mover('<circle r="2.6" fill="#6a3d9a" stroke="#fff" stroke-width=".8"/>','M140 62H60','4.4')+mover(BIKE,'M82 125V80','4.4','keyPoints="0;1;1" keyTimes="0;0.45;1" calcMode="linear"');
+      return base+once(BIKE,'M82 125V46','1.5')+once(car('#3d6fd1'),'M212 43H94','1.5',DECEL)+skidMark('M150 43H100',.8,.6)+burst(70,30,1.4);}
+    case 'hatch':{
+      const base=edges()+L(100,1,104,125)+`<path d="M100 104 88 72H112Z" fill="none" stroke="${W_}" stroke-width="1.4"/><clipPath id="hz"><path d="M100 104 88 72H112Z"/></clipPath><g clip-path="url(#hz)">`+[0,1,2,3,4,5,6,7].map(i=>`<path d="M80 ${110-i*6}l40 -26" stroke="${W_}" stroke-width="1.3"/>`).join('')+`</g><rect x="88" y="-5" width="24" height="77" rx="4" fill="#7fa35f" stroke="#222" stroke-width="1.4" stroke-dasharray="4 3"/>`+[18,40,62].map(y=>`<g transform="translate(76 ${y}) rotate(-90)">${car('#3d6fd1')}</g>`).join('');
+      if(ok)return base+mover(BIKE,'M76 125V86','4.4','keyPoints="0;1;1" keyTimes="0;0.4;1" calcMode="linear"');
+      return base+skidMark('M92 96V80',.8,.5)+once(BIKE,'M76 125V112Q90 104 98 80V76','1.5',DECEL)+burst(118,66,1.4);}
+    case 'box':{
+      let x='';for(let o=-80;o<=80;o+=16)x+=`<path d="M${64+o} 30l72 40M${136+o} 30l-72 40"/>`;
+      const base=edges()+`<rect x="-5" y="30" width="210" height="40" fill="${RD}"/><path d="M-5 50H64M136 50H205" stroke="${W_}" stroke-width="1.2" stroke-dasharray="6 5"/>`+L(100,1,70,125)+`<clipPath id="bx"><rect x="64" y="30" width="72" height="40"/></clipPath><rect x="64" y="30" width="72" height="40" fill="none" stroke="${Y_}" stroke-width="2"/><g clip-path="url(#bx)" stroke="${Y_}" stroke-width="1.4">${x}</g>`+[16,-2].map(y=>`<g transform="translate(82 ${y}) rotate(-90)">${car('#3d6fd1')}</g>`).join('');
+      if(ok)return base+mover(car('#e0a530'),'M212 60H-12','3.4')+mover(car('#8e44ad'),'M-12 40H212','3.8','begin="-1.7s"')+mover(BIKE,'M82 125V80','4.4','keyPoints="0;1;1" keyTimes="0;0.45;1" calcMode="linear"');
+      return base+once(BIKE,'M82 125V52','1.5',DECEL)+once(car('#e0a530'),'M212 60H100','1.6',DECEL)+skidMark('M160 60H104',.9,.6)+burst(108,44,1.5);}
+  }
+  return '';
+}
+
+
+/* ---------- explainer clips (top-down, left-hand traffic); q = question mode, hides give-aways ---------- */
+const GR='#b9d19f',RD='#646a73';
+const road=(d,w=20)=>`<path d="${d}" fill="none" stroke="${RD}" stroke-width="${w}"/><path d="${d}" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="6 6" opacity=".85"/>`;
+const mover=(shape,path,dur,extra='')=>`<g>${shape}<animateMotion dur="${dur}s" repeatCount="indefinite" path="${path}" rotate="auto" ${extra}/></g>`;
+const BIKE='<path d="M-6-4.5 7 0-6 4.5Z" fill="#ff7a1a" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>';
+const car=c=>`<rect x="-8" y="-4.5" width="16" height="9" rx="2.5" fill="${c}" stroke="#fff" stroke-width="1"/>`;
+const SLOW='keyPoints="0;0.3;0.7;1" keyTimes="0;0.2;0.8;1" calcMode="linear"';
+const SC={
+  tjunc:()=>road('M100 125V30')+road('M-5 26H205',26)+mover(car('#3d6fd1'),'M-12 21H212','3.2')+mover(BIKE,'M95 125V40Q95 31 86 31H-12','3.8',SLOW),
+  hairpin:()=>road('M70 125V55a30 30 0 0 1 60 0v70')+mover(BIKE,'M65 125V55a35 35 0 0 1 70 0v70','4.2',SLOW),
+  stagger:()=>road('M100 125V-5')+road('M100 84H205')+road('M-5 40H100')+mover(car('#e0a530'),'M212 79H114','3')+mover(car('#3d6fd1'),'M-12 45H86','3','begin="-1.4s"')+mover(BIKE,'M95 125V-12','3.6',SLOW),
+  aheadRight:()=>road('M100 125V-5')+road('M100 50H205')+road('M-5 50H100')+`<path d="M36 40l16 16M52 40 36 56" stroke="${RED}" stroke-width="4" stroke-linecap="round"/>`+mover(BIKE,'M95 125V-12','3.2')+mover(BIKE,'M95 125V64Q95 55 104 55H212','3.2','begin="-1.6s"'),
+  restrEnd:q=>road('M100 125V-5')+`<circle cx="76" cy="92" r="9" fill="#fff" stroke="${RED}" stroke-width="3"/><text x="76" y="95.5" font-size="9" font-weight="700" text-anchor="middle" font-family="Arial">30</text>`+(q?'':`<circle cx="76" cy="38" r="9" fill="#fff" stroke="#555" stroke-width=".6"/><path d="M82.36 31.64 69.64 44.36" stroke="${K}" stroke-width="1.6"/>`)+mover(BIKE,'M95 125V-12','4','keyPoints="0;0.62;1" keyTimes="0;0.8;1" calcMode="linear"'),
+  dip:()=>`<rect width="200" height="120" fill="#dbeaf6"/><path d="M0 56H60Q100 101 140 56H200V120H0Z" fill="#a5c184"/><ellipse cx="100" cy="78" rx="12" ry="2.5" fill="#6aa6d8"/><path d="M0 56H60Q100 101 140 56H200" fill="none" stroke="${RD}" stroke-width="5"/>`+mover(BIKE,'M-12 51H60Q100 96 140 51H212','4',SLOW),
+  gravel:()=>{let d='';for(let i=0;i<36;i++)d+=`<circle cx="${89+(i*37)%23}" cy="${30+(i*53)%50}" r="1.3" fill="#3b2f25"/>`;return road('M100 125V-5')+d+mover(BIKE,'M95 125V-12','4.2','keyPoints="0;0.38;0.75;1" keyTimes="0;0.15;0.85;1" calcMode="linear"')},
+  horn:()=>`<path d="M110 125V72Q112 46 150 42H205V125Z" fill="#7fa35f"/>`+road('M95 125V70Q95 25 140 25H205',22)+mover(car('#3d6fd1'),'M212 30H140Q100 30 100 70V132','3.6','begin="-1.8s"')+mover(BIKE+[0,0.5,1].map(b=>`<circle r="3" fill="none" stroke="${RED}" stroke-width="1.5"><animate attributeName="r" values="3;18" dur="1.5s" begin="-${b}s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;0" dur="1.5s" begin="-${b}s" repeatCount="indefinite"/></circle>`).join(''),'M90 125V70Q90 20 140 20H212','3.6'),
+  median:()=>road('M78 125V-5')+road('M122 125V-5')+`<rect x="89" y="-5" width="22" height="55" fill="#8db36b"/><rect x="89" y="72" width="22" height="55" fill="#8db36b"/><rect x="89" y="50" width="22" height="22" fill="${RD}"/>`+mover(BIKE,'M73 125V-12','3.6')+mover(car('#3d6fd1'),'M117 -12V52Q117 62 107 62H93Q83 62 83 52V-12','3.6','begin="-0.5s"'),
+  width:q=>road('M100 125V-5',46)+`<rect x="80" y="44" width="5" height="10" rx="1" fill="#333"/><rect x="115" y="44" width="5" height="10" rx="1" fill="#333"/>`+(q?'':`<text x="100" y="40" font-size="8" text-anchor="middle" font-family="Arial" font-weight="700" fill="#222">2 m</text>`)+`<rect x="77" y="80" width="30" height="26" rx="3" fill="#e0a530" stroke="#fff"/><path d="M86 68l12 8M98 68l-12 8" stroke="${RED}" stroke-width="3" stroke-linecap="round"/>`+mover(BIKE,'M116 125V96Q116 74 100 64V-12','3.6')
+};
+const legend=()=>`<g transform="translate(8 8)"><rect width="36" height="14" rx="7" fill="#fff" opacity=".92"/><path d="M6 4 14 7 6 10Z" fill="#ff7a1a"/><text x="17" y="10.5" font-size="8" font-family="Hind,Arial" fill="#222">${esc(t('you'))}</text></g>`;
+const sceneSVG=(s,q)=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120"><defs><clipPath id="cl"><rect width="200" height="120" rx="10"/></clipPath></defs><g clip-path="url(#cl)"><rect width="200" height="120" fill="${GR}"/>${s.mk?mkScene(s,'right'):SC[s.scene](q)}</g>${legend()}</svg>`;
+/* ---------- On the Road scenarios (Level 2): top-down scenes, left-hand traffic ----------
+   Each action carries a safety class (safest / acceptable / unsafe) fixed in advance. These classes are a draft that an
+   expert must review before the study. Nothing here says how a rider would act on a real road. */
+const SB=(x,y,r=-90)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(1.4)">${BIKE}</g>`;
+const SCAR=(x,y,r,c='#3d6fd1',k=1)=>`<g transform="translate(${x} ${y}) rotate(${r}) scale(${k})">${car(c)}</g>`;
+const STRK=(x,y,r,c='#e0a530')=>`<g transform="translate(${x} ${y}) rotate(${r})">${truckR(c)}</g>`;
+const SP=(x,y,c='#f2c94c')=>`<circle cx="${x}" cy="${y}" r="2.7" fill="${c}" stroke="#fff" stroke-width=".8"/>`;
+const SZEB=(y,x0,x1)=>{let d='';for(let x=x0;x<x1;x+=6)d+=`<rect x="${x}" y="${y}" width="3.4" height="9" fill="#fff"/>`;return d};
+const SROAD=()=>`<rect x="78" y="-2" width="44" height="124" fill="${RD}"/><path d="M100 -2V122" stroke="#fff" stroke-width="1.2" stroke-dasharray="6 6" opacity=".85"/>`;
+const SBEND=()=>`<path d="M100 125V72Q100 28 150 24H205" fill="none" stroke="${RD}" stroke-width="44"/><path d="M100 125V72Q100 28 150 24H205" fill="none" stroke="#fff" stroke-width="1.2" stroke-dasharray="6 6" opacity=".85"/>`;
+const SBLINK=(x,y)=>`<circle cx="${x}" cy="${y}" r="2.2" fill="#ffb000" stroke="#fff" stroke-width=".6"/>`;
+const STREES=a=>a.map(([x,y,r])=>`<circle cx="${x}" cy="${y}" r="${r}" fill="#3f7d3a" stroke="#2c5a28" stroke-width="1"/>`).join('');
+const SCEN=[
+{id:"sc_ped_zebra_bus",name:"Bus stopped before a zebra crossing",
+ sc:()=>SROAD()+SZEB(24,78,122)+SP(84,28)+SP(97,32)+STRK(89,58,-90,'#d9534f')+SB(89,106),
+ sit:{e:"A bus has stopped just before a zebra crossing. You cannot see the crossing past it, and people may be walking across.",h:"एक बस ज़ेबरा क्रॉसिंग से ठीक पहले रुकी है। उसके पीछे से आपको क्रॉसिंग दिखाई नहीं देती और लोग सड़क पार कर रहे हो सकते हैं।"},
+ acts:[{c:"safest",e:"Slow down and stop short of the crossing until you can see it is clear",h:"धीमे हो जाएँ और क्रॉसिंग से पहले रुकें, जब तक वह साफ़ न दिखे"},
+  {c:"acceptable",e:"Slow down a lot, pass the bus slowly and watch for people stepping out",h:"बहुत धीमे हो जाएँ, बस के पास से धीरे निकलें और सड़क पर आते लोगों पर नज़र रखें"},
+  {c:"unsafe",e:"Keep your speed and sound the horn as you pass the bus",h:"रफ़्तार बनाए रखें और बस के पास से गुज़रते समय हॉर्न बजाएँ"},
+  {c:"unsafe",e:"Move to the right and overtake the bus quickly",h:"दाईं ओर जाकर बस को जल्दी से ओवरटेक करें"}]},
+{id:"sc_jn_blind_market",name:"Crossroad with a parked truck",
+ sc:()=>SROAD()+`<rect x="-2" y="40" width="80" height="26" fill="${RD}"/><rect x="122" y="40" width="82" height="26" fill="${RD}"/>`+`<rect x="40" y="76" width="14" height="10" fill="#e07a5f"/><rect x="58" y="90" width="12" height="9" fill="#81b29a"/>`+STRK(132,92,-90,'#e0a530')+SCAR(172,53,180,'#3d6fd1')+`<text x="150" y="38" font-size="12" font-weight="800" text-anchor="middle" fill="#fff" stroke="#333" stroke-width=".6">?</text>`+SB(89,106),
+ sit:{e:"You are about to cross a junction in a busy market. A parked truck on your right hides the side road, and you cannot see if anything is coming.",h:"आप भीड़ वाले बाज़ार में एक चौराहा पार करने वाले हैं। आपकी दाईं ओर खड़ा ट्रक साइड रोड को छिपा रहा है और आपको नहीं दिखता कि कुछ आ रहा है या नहीं।"},
+ acts:[{c:"safest",e:"Slow down, creep forward until you can see, and go only when it is clear",h:"धीमे हो जाएँ, दिखने तक धीरे-धीरे आगे बढ़ें और रास्ता साफ़ होने पर ही निकलें"},
+  {c:"acceptable",e:"Slow down, sound the horn and go ahead carefully",h:"धीमे हो जाएँ, हॉर्न बजाएँ और सावधानी से आगे बढ़ें"},
+  {c:"unsafe",e:"Keep your speed because you are on the main road",h:"रफ़्तार बनाए रखें क्योंकि आप मुख्य सड़क पर हैं"},
+  {c:"unsafe",e:"Speed up to cross before anything comes",h:"कुछ आने से पहले पार करने के लिए रफ़्तार बढ़ाएँ"}]},
+{id:"sc_ov_bend_tractor",name:"Slow tractor before a bend",
+ sc:()=>SBEND()+STREES([[128,56,9],[140,44,10],[122,72,8],[154,52,8],[132,34,7]])+STRK(89,72,-90,'#6a994e')+SCAR(89,52,-90,'#c0392b',1.1)+SB(89,108),
+ sit:{e:"A tractor with a trolley is moving slowly ahead on a two-lane road. The road bends ahead and trees block your view of what is coming.",h:"दो लेन वाली सड़क पर आगे एक ट्रैक्टर-ट्रॉली धीरे चल रही है। आगे सड़क मुड़ती है और पेड़ों के कारण आपको सामने से आता ट्रैफ़िक नहीं दिखता।"},
+ acts:[{c:"safest",e:"Stay behind it at a safe distance and wait for a clear, straight stretch",h:"सुरक्षित दूरी पर पीछे रहें और सीधी, साफ़ सड़क मिलने का इंतज़ार करें"},
+  {c:"acceptable",e:"Stay behind and sound the horn so the driver knows you are there",h:"पीछे रहें और हॉर्न बजाएँ ताकि ड्राइवर को पता चले कि आप वहाँ हैं"},
+  {c:"unsafe",e:"Overtake on the right before the bend, quickly",h:"मोड़ से पहले दाईं ओर से जल्दी ओवरटेक करें"},
+  {c:"unsafe",e:"Overtake on the left side, where there is more room",h:"बाईं ओर से ओवरटेक करें, जहाँ ज़्यादा जगह है"}]},
+{id:"sc_unx_cow",name:"Cow stepping onto the road",
+ sc:()=>SROAD()+`<g><ellipse cx="82" cy="50" rx="9" ry="5" fill="#f5f1e8" stroke="#555" stroke-width=".8"/><circle cx="90" cy="50" r="3.3" fill="#f5f1e8" stroke="#555" stroke-width=".8"/><circle cx="80" cy="48" r="1.8" fill="#8a6d4b"/></g><path d="M94 50h8" stroke="${RED}" stroke-width="2" stroke-linecap="round"/>`+SCAR(89,122,-90,'#3d6fd1')+SB(89,98),
+ sit:{e:"A cow is walking onto the road from the left, about 20 metres ahead. A vehicle is close behind you.",h:"लगभग 20 मीटर आगे एक गाय बाईं ओर से सड़क पर आ रही है। आपके ठीक पीछे एक गाड़ी है।"},
+ acts:[{c:"safest",e:"Brake smoothly, slow right down and let the cow clear the road",h:"धीरे-धीरे ब्रेक लगाएँ, काफ़ी धीमे हो जाएँ और गाय को सड़क खाली करने दें"},
+  {c:"acceptable",e:"Slow down, sound the horn and pass slowly behind it",h:"धीमे हो जाएँ, हॉर्न बजाएँ और उसके पीछे से धीरे निकलें"},
+  {c:"unsafe",e:"Swerve right across the centre line to go around it",h:"बीच की लाइन पार करके दाईं ओर मुड़ते हुए उसके पास से निकलें"},
+  {c:"unsafe",e:"Speed up to pass in front of it",h:"उसके सामने से निकलने के लिए रफ़्तार बढ़ाएँ"}]},
+{id:"sc_ped_school_gate",name:"School gate at closing time",
+ sc:()=>SROAD()+`<rect x="30" y="22" width="40" height="46" fill="#c9b79c" stroke="#8d7b5f" stroke-width="1"/><rect x="62" y="36" width="8" height="18" fill="#7fa35f"/>`+SP(75,40,'#e63946')+SP(76,47,'#4361ee')+SP(74,54,'#f2c94c')+SP(81,50,'#2a9d8f')+SB(89,100),
+ sit:{e:"It is closing time. Many children are standing at the school gate and some are close to the edge of the road.",h:"छुट्टी का समय है। स्कूल के गेट पर बहुत से बच्चे खड़े हैं और कुछ सड़क के किनारे के पास हैं।"},
+ acts:[{c:"safest",e:"Slow down to walking pace and keep as far from them as you safely can",h:"पैदल चलने जितनी रफ़्तार तक धीमे हो जाएँ और सुरक्षित रूप से जितना हो सके उनसे दूर रहें"},
+  {c:"acceptable",e:"Slow down a little and sound the horn once",h:"थोड़ा धीमे हों और एक बार हॉर्न बजाएँ"},
+  {c:"unsafe",e:"Keep your speed because they are on the footpath",h:"रफ़्तार बनाए रखें क्योंकि वे फ़ुटपाथ पर हैं"},
+  {c:"unsafe",e:"Sound the horn continuously and ride through quickly",h:"लगातार हॉर्न बजाते हुए तेज़ी से निकल जाएँ"}]},
+{id:"sc_haz_wet_bend",name:"First rain on a bend",
+ sc:()=>SBEND()+`<ellipse cx="97" cy="62" rx="10" ry="4" fill="#1d2127" opacity=".6"/><ellipse cx="104" cy="50" rx="7" ry="3" fill="#1d2127" opacity=".5"/>`+[[20,10],[52,28],[160,70],[40,90],[176,100],[140,10],[120,96],[64,60],[188,40]].map(([x,y])=>`<path d="M${x} ${y}l-3 7" stroke="#cfe6ff" stroke-width="1.2" stroke-linecap="round"/>`).join('')+STREES([[128,56,9],[140,44,10],[122,72,8]])+SB(89,108),
+ sit:{e:"Light rain has just started. You are coming to a bend, and there are dark oil patches on the road.",h:"हल्की बारिश अभी शुरू हुई है। आप एक मोड़ के पास आ रहे हैं और सड़क पर तेल के काले धब्बे हैं।"},
+ acts:[{c:"safest",e:"Slow down before the bend, avoid the patches and keep the bike upright through the turn",h:"मोड़ से पहले धीमे हो जाएँ, धब्बों से बचें और मोड़ पर बाइक को सीधा रखें"},
+  {c:"acceptable",e:"Slow down a little and brake gently in the bend",h:"थोड़ा धीमे हों और मोड़ के बीच में हल्का ब्रेक लगाएँ"},
+  {c:"unsafe",e:"Keep your speed and lean more into the bend",h:"रफ़्तार बनाए रखें और मोड़ में ज़्यादा झुकें"},
+  {c:"unsafe",e:"Brake hard in the middle of the bend",h:"मोड़ के बीच में ज़ोर से ब्रेक लगाएँ"}]},
+{id:"sc_haz_parked_cars",name:"Passing a row of parked cars",
+ sc:()=>SROAD()+SCAR(77,32,-90,'#8e44ad')+SCAR(77,58,-90,'#27ae60')+SCAR(77,84,-90,'#c0392b')+SP(70,58,'#f2c94c')+SP(70,84,'#f4a261')+SCAR(111,40,90,'#3d6fd1')+SB(89,108),
+ sit:{e:"A row of cars is parked on the left, and some have people sitting inside.",h:"बाईं ओर कारें कतार में खड़ी हैं और कुछ में लोग बैठे हैं।"},
+ acts:[{c:"safest",e:"Slow down and keep a wide gap from the parked cars, ready to brake",h:"धीमे हो जाएँ, खड़ी कारों से काफ़ी दूरी रखें और ब्रेक के लिए तैयार रहें"},
+  {c:"acceptable",e:"Slow down a little and sound the horn near the cars",h:"थोड़ा धीमे हों और कारों के पास हॉर्न बजाएँ"},
+  {c:"unsafe",e:"Ride close to the parked cars to stay clear of traffic on your right",h:"दाईं ओर के ट्रैफ़िक से बचने के लिए खड़ी कारों के बहुत पास से चलें"},
+  {c:"unsafe",e:"Speed up to get past the row quickly",h:"कतार से जल्दी निकलने के लिए रफ़्तार बढ़ाएँ"}]},
+{id:"sc_trf_left_truck",name:"Truck turning left",
+ sc:()=>SROAD()+`<rect x="-2" y="42" width="80" height="22" fill="${RD}"/>`+STRK(88,58,-108,'#e0a530')+SBLINK(80,50)+`<path d="M92 56Q80 56 64 53" fill="none" stroke="${RED}" stroke-width="1.8" stroke-dasharray="3 3"/>`+SB(89,106),
+ sit:{e:"A truck ahead is signalling left and moving towards a side road on the left. There is a gap between the truck and the road edge.",h:"आगे एक ट्रक बायाँ इंडिकेटर दे रहा है और बाईं ओर की साइड रोड की ओर बढ़ रहा है। ट्रक और सड़क के किनारे के बीच जगह दिख रही है।"},
+ acts:[{c:"safest",e:"Slow down and stay well behind until the truck has finished turning",h:"धीमे हो जाएँ और ट्रक का मोड़ पूरा होने तक काफ़ी पीछे रहें"},
+  {c:"acceptable",e:"Slow down and wait where the driver can see you",h:"धीमे हो जाएँ और ऐसी जगह रुकें जहाँ ड्राइवर आपको देख सके"},
+  {c:"unsafe",e:"Squeeze through the gap on the truck’s left",h:"ट्रक के बाईं ओर की जगह से निकल जाएँ"},
+  {c:"unsafe",e:"Speed up to get past before the truck turns",h:"ट्रक के मुड़ने से पहले निकलने के लिए रफ़्तार बढ़ाएँ"}]},
+{id:"sc_jn_right_turner",name:"Oncoming car turning right",
+ sc:()=>SROAD()+`<rect x="-2" y="40" width="80" height="26" fill="${RD}"/><rect x="122" y="40" width="82" height="26" fill="${RD}"/>`+`<rect x="128" y="72" width="8" height="18" rx="2" fill="#222"/><circle cx="132" cy="85" r="2.3" fill="#3ddc84"/><circle cx="132" cy="77" r="2.3" fill="#555"/>`+SCAR(111,52,90,'#e0a530',1.15)+SBLINK(106,59)+`<path d="M111 62Q111 53 98 53H66" fill="none" stroke="${RED}" stroke-width="1.8" stroke-dasharray="3 3"/>`+SB(89,104),
+ sit:{e:"You have a green signal and are going straight. An oncoming car is waiting in the middle of the junction to turn right across your path.",h:"आपके लिए हरा सिग्नल है और आप सीधे जा रहे हैं। सामने से आती एक कार जंक्शन के बीच में आपके रास्ते को काटकर दाएँ मुड़ने के लिए रुकी है।"},
+ acts:[{c:"safest",e:"Slow down and be ready to brake, watching the car’s front wheels",h:"धीमे हो जाएँ, ब्रेक के लिए तैयार रहें और कार के अगले पहियों पर नज़र रखें"},
+  {c:"acceptable",e:"Slow down a little and sound the horn so the driver sees you",h:"थोड़ा धीमे हों और हॉर्न बजाएँ ताकि ड्राइवर आपको देख ले"},
+  {c:"unsafe",e:"Speed up to cross before the car turns",h:"कार के मुड़ने से पहले निकलने के लिए रफ़्तार बढ़ाएँ"},
+  {c:"unsafe",e:"Keep your speed without looking, because you have the green",h:"बिना देखे रफ़्तार बनाए रखें, क्योंकि आपके लिए हरा सिग्नल है"}]},
+{id:"sc_unx_dog",name:"Dog running at the front wheel",
+ sc:()=>SROAD()+`<g><ellipse cx="68" cy="70" rx="6" ry="3" fill="#a0693d" stroke="#fff" stroke-width=".6"/><circle cx="74" cy="72" r="2.6" fill="#a0693d" stroke="#fff" stroke-width=".6"/></g><path d="M74 74L84 88" stroke="${RED}" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 3"/>`+SB(89,98),
+ sit:{e:"A dog suddenly runs towards your front wheel from the side of the road.",h:"सड़क के किनारे से एक कुत्ता अचानक आपके अगले पहिये की ओर दौड़ता है।"},
+ acts:[{c:"safest",e:"Ease off the throttle, brake smoothly and keep the handlebar steady",h:"एक्सीलरेटर ढीला करें, धीरे-धीरे ब्रेक लगाएँ और हैंडल को सीधा रखें"},
+  {c:"acceptable",e:"Slow down and sound the horn to scare it away",h:"धीमे हों और उसे भगाने के लिए हॉर्न बजाएँ"},
+  {c:"unsafe",e:"Swerve sharply to the right",h:"दाईं ओर तेज़ी से मुड़ें"},
+  {c:"unsafe",e:"Speed up to get past it",h:"उसे पार करने के लिए रफ़्तार बढ़ाएँ"}]},
+{id:"sc_haz_parked_truck_dusk",name:"Unlit truck parked on the road",
+ sc:()=>SROAD()+STRK(86,54,-90,'#7f8c8d')+SCAR(111,10,90,'#e8e8e8')+`<circle cx="111" cy="18" r="2" fill="#fff6c8"/>`+SCAR(89,124,-90,'#3d6fd1')+`<path d="M89 100L80 74H98Z" fill="#ffe08a" opacity=".45"/>`+`<rect width="200" height="120" fill="#1b2433" opacity=".3"/>`+SB(89,102),
+ sit:{e:"It is dusk. A truck without lights is parked partly on your side of the road, and a vehicle is behind you.",h:"शाम का धुंधलका है। बिना लाइट वाला एक ट्रक आपकी ओर सड़क पर आधा खड़ा है और आपके पीछे एक गाड़ी है।"},
+ acts:[{c:"safest",e:"Slow down early, check behind, then pass with a wide gap when the road is clear",h:"पहले से धीमे हो जाएँ, पीछे देखें और सड़क खाली होने पर काफ़ी दूरी रखकर निकलें"},
+  {c:"acceptable",e:"Slow down and wait behind it until the road is clear",h:"धीमे हो जाएँ और सड़क खाली होने तक उसके पीछे रुकें"},
+  {c:"unsafe",e:"Keep your speed and swerve around it at the last moment",h:"रफ़्तार बनाए रखें और आख़िरी पल में उसके पास से मुड़कर निकलें"},
+  {c:"unsafe",e:"Pass very close to it and rely on the horn",h:"उसके बहुत पास से निकलें और हॉर्न पर भरोसा करें"}]},
+{id:"sc_ov_signal_right",name:"Vehicle ahead signalling right",
+ sc:()=>SROAD()+`<rect x="122" y="46" width="82" height="22" fill="${RD}"/>`+SCAR(89,58,-90,'#e0a530',1.45)+SBLINK(95,45)+SBLINK(95,71)+`<path d="M96 58Q112 58 130 57" fill="none" stroke="${RED}" stroke-width="1.8" stroke-dasharray="3 3"/>`+SB(89,104),
+ sit:{e:"A car ahead is signalling right and slowing near a side road on the right. You would like to overtake.",h:"आगे एक कार दायाँ इंडिकेटर दे रही है और दाईं ओर की साइड रोड के पास धीमी हो रही है। आप ओवरटेक करना चाहते हैं।"},
+ acts:[{c:"safest",e:"Stay behind and wait until it has turned",h:"पीछे रहें और उसके मुड़ने तक इंतज़ार करें"},
+  {c:"acceptable",e:"Slow down and keep a safe distance while you watch what it does",h:"धीमे हों और सुरक्षित दूरी रखते हुए देखें कि वह क्या करती है"},
+  {c:"unsafe",e:"Overtake it on the right before it turns",h:"उसके मुड़ने से पहले दाईं ओर से ओवरटेक करें"},
+  {c:"unsafe",e:"Overtake it on the left",h:"बाईं ओर से ओवरटेक करें"}]}
+];
+const scnTxt=o=>LANG==='hi'?o.h:o.e;
+const scnSVG=s=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120" role="img" aria-label="${esc(s.name)}"><defs><clipPath id="cl"><rect width="200" height="120" rx="10"/></clipPath></defs><g clip-path="url(#cl)"><rect width="200" height="120" fill="${GR}"/>${s.sc()}</g>${legend()}</svg>`;
+
+/* ---------- levels: 1 to 3 main, 4 to 6 extra modes, each saved under its own level number and task ---------- */
+const LV=[
+ {n:1,group:'study',task:'know',name:'Know the Road',done:'Know the Road done',desc:'15 questions on road signs and road markings. No hints.',speed:4,mode:'static',limit:0},
+ {n:2,group:'study',task:'scenario',name:'On the Road',done:'On the Road done',desc:'12 riding situations. Pick what you would do. 30 seconds for each.',speed:4,mode:'static',limit:30000},
+ {n:3,group:'cond',task:'action',cond:'night',name:'Night ride',done:'Night ride done',desc:'The sign ride after dark. Signs show up only in your headlight.',speed:11,mode:'approach',zStart:60,zReady:10,zEnd:4.5,approachMs:1500,limit:6000},
+ {n:4,group:'cond',task:'action',cond:'rain',name:'Monsoon rain',done:'Monsoon ride done',desc:'The sign ride in heavy rain. Wet road, poor visibility.',speed:11,mode:'approach',zStart:60,zReady:10,zEnd:4.5,approachMs:1500,limit:6000},
+ {n:5,group:'cond',task:'action',cond:'fog',name:'Winter fog',done:'Fog ride done',desc:'The sign ride in thick fog. Signs appear late.',speed:10,mode:'approach',zStart:60,zReady:10,zEnd:4.5,approachMs:1500,limit:6000},
+ {n:8,group:'cond',task:'action',name:'Rush hour',done:'Rush hour done',desc:'Heavy traffic, and the sign rushes past. Three seconds to choose.',speed:20,mode:'approach',zStart:55,zReady:18,zEnd:1.2,approachMs:700,passMs:2500,limit:3000,traffic:true},
+ /* below: older levels kept in the code only so their numbers never clash; they are not shown or played in this version */
+ {n:98,group:'main',task:'action',name:'Learn the signs',desc:'',speed:4,mode:'static',limit:0},
+ {n:7,group:'extra',task:'which',name:'Which sign is it?',done:'Sign spotting done',desc:'',speed:4,mode:'static',limit:0},
+ {n:99,group:'extra',task:'design',name:'Design test',done:'Design test done',desc:'',speed:4,mode:'static',limit:0},
+ {n:9,group:'extra',task:'review',name:'Smart review',done:'Review done',desc:'',speed:4,mode:'static',limit:0},
+ {n:6,group:'marks',task:'marking',name:'Eyes on the lines',done:'Eyes on the lines done',desc:'',speed:11,mode:'approach',zStart:30,zReady:3.6,zEnd:2.4,approachMs:1800,limit:8000}
+];
+const SHOWN=[0,1,2,3,4,5];/* indexes of the levels the participant sees */
+const LVBYN=Object.fromEntries(LV.map(L=>[L.n,L]));
+
+/* ---------- storage ---------- */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+/* ---------- URL options ---------- */
+const urlParams=new URLSearchParams(window.location.search);
+const ORG='',RESEARCH=true;/* research edition: no client mode, no URL switches */
+let RES_UI=urlParams.has('researcher');/* Researcher data stays hidden from participants; open it with ?researcher or Ctrl/Cmd/Alt+Shift+R */
+/* ---------- study sheet: sends each answer to the researcher's Google Sheet ----------
+   Paste the Apps Script web app link (ends in /exec) into SHEET_URL. Sending only happens on the
+   GitHub Pages copy; the Claude link and local copies keep answers in the browser as before. */
+const SHEET_URL='https://script.google.com/macros/s/AKfycbwCF7vf1RJoNbS9kWsEtLsB4Y5KjSVNABHlFQGSCYy0Q97sHW41liLxftLKp20kiVYdNw/exec';
+const SHEET_KEY='rtr-sheet-1';
+const hostOk=()=>!(window.claude&&typeof window.claude.use==='function')&&/(^|\.)github\.io$|^(readtheroad|roadsafety)\.gooddrive\.in$/.test(location.hostname);
+const urlFor=()=>SHEET_URL;
+const keyFor=()=>SHEET_KEY;
+const MYDEST='r';
+const syncOn=()=>!!urlFor(MYDEST)&&hostOk();
+const CONSENT_V=syncOn()?2:1;/* 2 = wording that says answers go to the sheet */
+let OUTBOX=store.get('rtr_outbox_v1',[])||[],SENT=Number(store.get('rtr_sent_v1',0))||0,sending=false,syncErr='';
+function queueRow(row){if(!syncOn())return;row.dest=MYDEST;OUTBOX.push(row);store.set('rtr_outbox_v1',OUTBOX);setTimeout(flush,1200)}
+async function flush(keep){
+  if(!hostOk()||sending||!OUTBOX.length)return;
+  const d0=OUTBOX[0].dest==='b'?'b':'r';
+  if(!urlFor(d0)){OUTBOX=OUTBOX.filter(x=>(x.dest==='b'?'b':'r')!==d0);store.set('rtr_outbox_v1',OUTBOX);if(OUTBOX.length)setTimeout(flush,50);return}
+  sending=true;let again=false;
+  const batch=[];for(const x of OUTBOX){if((x.dest==='b'?'b':'r')!==d0||batch.length>=40)break;batch.push(x)}
+  try{
+    const r=await fetch(urlFor(d0),{method:'POST',body:JSON.stringify({key:keyFor(d0),rows:batch}),keepalive:!!keep});
+    const j=await r.json();
+    if(j&&j.ok){OUTBOX=OUTBOX.slice(batch.length);store.set('rtr_outbox_v1',OUTBOX);SENT+=batch.length;store.set('rtr_sent_v1',SENT);syncErr='';again=OUTBOX.length>0}
+    else syncErr=(j&&j.error)||'refused';
+  }catch(e){syncErr='offline'}
+  sending=false;
+  if(G.mode==='data')syncStatus();
+  if(again)setTimeout(flush,300);
+}
+function syncStatus(){
+  const on=syncOn(),w=OUTBOX.length;
+  $('#dSync').textContent=!urlFor(MYDEST)?'Study sheet: not set up yet. Answers stay in this browser.'
+    :!on?'Study sheet: off on this link. Only the GitHub Pages copy sends answers.'
+    :`Study sheet: connected. ${SENT} answer${SENT===1?'':'s'} sent from this browser`+(w?`, ${w} waiting to send${syncErr==='offline'?' (no connection right now)':syncErr?' (sheet said: '+syncErr+')':''}.`:'.');
+  $('#dSendRow').hidden=!(on&&w);
+}
+addEventListener('online',()=>flush());
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flush(true)});
+setTimeout(flush,2500);
+
+let ALL=store.get('rtr_rows_v1',[]);if(!Array.isArray(ALL))ALL=[];
+let storeOK=true;
+const COLS=['timestamp','player','session','level','trial','sign_id','sign_name','options_shown','chosen','correct','timed_out','rt_ms','points','device','version','task','design_version','lang','test_round','consent_at','ride_type','riding_years','licence','ride_freq','condition','ride_view','org_name','safety_class'];
+const profiles=()=>store.get('rtr_profile_v1',{})||{};
+const profileFor=pid=>{const p=profiles()[pid];return p&&p.consent_at&&(p.consent_v||1)>=CONSENT_V?p:null};
+const cell=v=>{v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const toCSV=rows=>[COLS.join(','),...rows.map(r=>COLS.map(c=>cell(r[c])).join(','))].join('\n');
+const coarse=matchMedia('(pointer: coarse)').matches;
+const taskOf=r=>r.task||'action';
+const isOk=r=>Number(r.correct)===1;
+const cleanPid=v=>String(v||'').trim().replace(/[^A-Za-z0-9_-]/g,'').slice(0,20);
+function autoPid(){let a=cleanPid(store.get('rtr_auto',''));if(!a){a='anon-'+Math.random().toString(36).slice(2,7);store.set('rtr_auto',a)}return a}
+function getPid(){const typed=cleanPid($('#pid').value);if(typed){store.set('rtr_pid',typed);return typed}return autoPid()}
+const shownPid=()=>cleanPid($('#pid').value)||autoPid();
+$('#pid').value=cleanPid(store.get('rtr_pid',''));
+const mean=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
+
+/* ---------- badges ---------- */
+const IC={
+ flag:'<path d="M6 21V4h11l-2 4 2 4H6"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+ bolt:'<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',gauge:'<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/>',
+ sign:'<path d="M12 3 22 20H2z"/><path d="M12 10v4M12 17v.5"/>',pencil:'<path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 6l3 3"/>',
+ back:'<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/>',star:'<path d="M12 3l2.8 5.8 6.2.9-4.5 4.4 1 6.2L12 17.4l-5.5 2.9 1-6.2L3 9.7l6.2-.9z"/>',
+ cal:'<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/>',lines:'<path d="M8 3v18M16 3v4M16 10v4M16 17v4"/>'};
+const BADGES=[
+ {id:'first_ride',ic:'flag',name:'First ride',desc:'Finish any Explore More level.',test:S=>S.list.some(s=>s.n>=5)},
+ {id:'sharp_eyes',ic:'eye',name:'Sharp eyes',desc:'Get all ten right in one level.',test:S=>S.list.some(s=>s.n>=10&&s.ok===s.n)},
+ {id:'quick_hands',ic:'bolt',name:'Quick hands',desc:'Get 8 or more right in an Explore More level, averaging under 1.5 seconds.',test:S=>S.list.some(s=>s.level>=3&&s.ok>=8&&s.okRt<1500)},
+ {id:'rush_hero',ic:'gauge',name:'Rush hour hero',desc:'Get 8 or more right in the “Rush hour” level.',test:S=>S.list.some(s=>s.level===8&&s.ok>=8)},
+ {id:'sign_master',ic:'star',name:'Sign master',desc:'Get every sign right at least three times.',test:S=>SIGNS.every(s=>S.rows.filter(r=>r.sign_id===s.id&&isOk(r)).length>=3)},
+ {id:'daily_rider',ic:'cal',name:'Daily rider',desc:'Play on three different days.',test:S=>S.days>=3}
+];
+const dayOf=t=>{const d=new Date(t);return isNaN(d)?'':d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const resetAt=pid=>{const m=store.get('rtr_reset_v1',{})||{};return typeof m[pid]==='string'?m[pid]:''};
+const sinceReset=pid=>{const c=resetAt(pid);return ALL.filter(r=>r.player===pid&&String(r.timestamp)>c)};
+function statsFor(pid){
+  const rows=sinceReset(pid).filter(r=>!ASM.includes(taskOf(r))),ses={};
+  for(const r of rows)(ses[r.session]||(ses[r.session]={level:Number(r.level),task:taskOf(r),rows:[]})).rows.push(r);
+  const list=Object.values(ses).map(s=>{const ok=s.rows.filter(isOk);return {level:s.level,task:s.task,n:s.rows.length,ok:ok.length,okRt:ok.length?mean(ok.map(r=>Number(r.rt_ms))):Infinity}});
+  return {rows,list,days:new Set(rows.map(r=>dayOf(r.timestamp)).filter(Boolean)).size};
+}
+const earned=pid=>{const S=statsFor(pid);return new Set(BADGES.filter(b=>b.test(S)).map(b=>b.id))};
+/* stars per stop: best complete round (10 answers) since the last reset; Sign test excluded */
+function starsFor(pid,n){const N=LVBYN[n]&&LVBYN[n].task==='marking'?MARKS.length:10;let best=-1;for(const x of statsFor(pid).list)if(x.level===n&&x.n>=N)best=Math.max(best,x.ok);return best>=N?3:best>=Math.ceil(N*.8)?2:best>=Math.ceil(N*.5)?1:0}
+const UNLOCK={2:1,3:2,4:3,5:4,6:1,7:[5,6]},needs=n=>[].concat(UNLOCK[n]||[]),fullN=n=>LVBYN[n]&&LVBYN[n].task==='marking'?MARKS.length:10,
+  roundsOf=(pid,n)=>statsFor(pid).list.filter(x=>x.level===n&&x.n>=fullN(n)).length,passedL=(pid,k)=>starsFor(pid,k)>=1||roundsOf(pid,k)>=3,isKey=pid=>/^TEST/i.test(String(pid||''));
+const ASM=['know','scenario'],isAsm=L=>ASM.includes(L.task);
+/* Know the Road: 8 signs and 7 markings, chosen from the existing bank (IRC:67-2022 and IRC:35-2015); On the Road: the scenarios above */
+const KNOW_S=['t_junction','right_hairpin','staggered','ahead_or_right','dangerous_dip','loose_gravel','sound_horn','gap_in_median'].map(id=>IDX[id]);
+const KNOW_M=['mk_broken_centre','mk_solid_centre','mk_double_solid','mk_combo_broken','mk_combo_solid','mk_stop_line','mk_hatched'].map(id=>MARKS.findIndex(m=>m.id===id));
+const ASM_N={know:KNOW_S.length+KNOW_M.length,scenario:SCEN.length};
+/* a part counts as done only when every question of one session was answered */
+function asmDoneSessions(pid,task){const c={};for(const r of ALL)if(r.player===pid&&taskOf(r)===task)c[r.session]=(c[r.session]||0)+1;return Object.keys(c).filter(k=>c[k]>=ASM_N[task])}
+const asmDone=(pid,task)=>asmDoneSessions(pid,task).length>0;
+function studyNote(pid){const a=asmDone(pid,'know'),b=asmDone(pid,'scenario');return `<p class="snote">${esc(t(!a?'noteA0':!b?'noteA1':'noteA2'))}</p>`}
+function unlockedL(L,pid){if(isKey(pid))return true;const a=asmDone(pid,'know'),b=asmDone(pid,'scenario');if(L.task==='know')return !a;if(L.task==='scenario')return a&&!b;return a&&b}
+const lockHint=(L,pid)=>isAsm(L)?t(asmDone(pid,L.task)?'asmDoneHint':'asmOrderHint'):t('bonusHint');
+const unlockSet=()=>new Set();
+const RIDE_COLORS=[['red','#c8312b',0],['blue','#2f62c9',0],['black','#2a2c31',0],['white','#e6e9ec',0],['yellow','#eeb02a',0],['chrome','#b4bec9',3],['gold','#d4a537',6]];
+let RIDE={type:'scooter',color:'red',hex:'#c8312b'};
+function renderRide(){
+  const r=store.get('rtr_ride_v1',{})||{},nb=earned(shownPid()).size;
+  let c=RIDE_COLORS.find(x=>x[0]===r.color)||RIDE_COLORS[0];if(nb<c[2])c=RIDE_COLORS[0];
+  RIDE={type:r.type==='motorcycle'?'motorcycle':'scooter',color:c[0],hex:c[1]};
+  for(const b of document.querySelectorAll('#rideType button'))b.setAttribute('aria-pressed',b.dataset.ride===RIDE.type?'true':'false');
+  $('#swatches').innerHTML=RIDE_COLORS.map(([id,hex,need])=>{const lk=nb<need,name=t('c_'+id);return `<button class="sw${lk?' lockd':''}" data-c="${id}" style="background:${hex}" aria-pressed="${RIDE.color===id?'true':'false'}" aria-label="${esc(lk?t('colLocked',{c:name,n:need}):name)}" title="${esc(lk?t('colLocked',{c:name,n:need}):name)}"${lk?' aria-disabled="true"':''}></button>`}).join('');
+}
+function saveRide(ch){const r=Object.assign({type:RIDE.type,color:RIDE.color},ch);store.set('rtr_ride_v1',r);renderRide()}
+$('#rideType').addEventListener('click',e=>{const b=e.target.closest('button[data-ride]');if(b)saveRide({type:b.dataset.ride})});
+$('#swatches').addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;if(b.classList.contains('lockd')){$('#lockMsg').textContent=b.getAttribute('aria-label');return}saveRide({color:b.dataset.c})});
+/* journey map */
+const STOPS=[[1,'stop2'],[2,'stop3'],[7,'stop4'],[8,'stop5'],[9,'stop6'],[10,'stop7']];
+const starPath=(x,y,r)=>{let d='';for(let i=0;i<10;i++){const q=i%2?r*.45:r,a=-Math.PI/2+i*Math.PI/5;d+=(i?'L':'M')+(x+q*Math.cos(a)).toFixed(1)+' '+(y+q*Math.sin(a)).toFixed(1)}return d+'Z'};
+function renderJourney(){
+  const pid=shownPid(),pos=[[60,122],[176,62],[292,122],[408,62],[524,122],[640,62]],road='M60 122C118 122 118 62 176 62S234 122 292 122S350 62 408 62S466 122 524 122S582 62 640 62';
+  let h=`<svg viewBox="0 0 700 190" width="700" height="190" role="group" aria-label="${esc(t('journeyH'))}"><rect width="700" height="190" rx="16" fill="var(--map)"/><path d="${road}" fill="none" stroke="var(--mapRoad)" stroke-width="22" stroke-linecap="round"/><path d="${road}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="8 8" opacity=".8"/>`;
+  STOPS.forEach(([li,key],k)=>{const [x,y]=pos[k],L=LV[li],un=unlockedL(L,pid),st=un?starsFor(pid,L.n):0;
+    h+=`<g class="stop" data-l="${li}" role="button" tabindex="0" aria-label="${esc(t(key)+', '+lvName(L)+', '+(un?t('starsAria',{n:st}):t('locked')))}">`;
+    if(G.sel===li)h+=`<circle cx="${x}" cy="${y}" r="26" fill="none" stroke="var(--ink)" stroke-width="3"/>`;
+    h+=`<circle cx="${x}" cy="${y}" r="19" fill="var(--bg)" stroke="${un?RED:'var(--mute)'}" stroke-width="4"/>`;
+    h+=un?`<text x="${x}" y="${y+6.5}" text-anchor="middle" font-size="18" font-weight="800" fill="var(--ink)" font-family="'Baloo 2',sans-serif">${L.n}</text>`:`<path d="M${x-6} ${y-1}h12v9h-12zM${x-4} ${y-1}v-3a4 4 0 0 1 8 0v3" fill="none" stroke="var(--mute)" stroke-width="2"/>`;
+    for(let i=0;i<3;i++)h+=`<path d="${starPath(x-17+i*17,y-35,7.5)}" fill="${i<st?'#f2b705':'var(--bg)'}" stroke="${i<st?'#b98300':'var(--mute)'}" stroke-width="1.4"/>`;
+    h+=`<text x="${x}" y="${y+42}" text-anchor="middle" font-size="14" font-weight="600" fill="var(--ink)" font-family="Hind,sans-serif" paint-order="stroke" stroke="var(--map)" stroke-width="5" stroke-linejoin="round">${esc(t(key))}</text></g>`});
+  $('#journey').innerHTML=h+'</svg>';
+}
+function pickStop(li){G.sel=li;renderLevels()}
+$('#journey').addEventListener('click',e=>{const g=e.target.closest('.stop');if(g)pickStop(+g.dataset.l)});
+$('#journey').addEventListener('keydown',e=>{const g=e.target.closest('.stop');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pickStop(+g.dataset.l)}});
+const badgeHTML=(b,on,sel)=>`<button class="bd${on?'':' off'}" data-b="${b.id}" aria-pressed="${sel?'true':'false'}" aria-label="${esc(bName(b))}${on?'':esc(t('notEarnedAria'))}"><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[b.ic]}</svg></i>${esc(bName(b))}</button>`;
+function renderBadges(){
+  const pid=shownPid(),got=earned(pid),S=statsFor(pid);
+  $('#badges').innerHTML=BADGES.map(b=>badgeHTML(b,got.has(b.id),b.id===selBadge)).join('');
+  const typed=cleanPid($('#pid').value),played=S.days?(S.days===1?t('playedDay'):t('playedDays',{d:S.days})):t('notPlayed'),v={got:got.size,total:BADGES.length,pid};
+  $('#bdSum').textContent=typed?`${t('sumTyped',v)} ${played}`:`${t('sumAnon',v)} ${played} ${t('anonNote',v)}`;
+  showBadgeInfo($('#bdInfo'),selBadge,got);
+  $('#toAlbum').textContent=t('albumBtn',{n:albumSet(pid).size});
+  renderRide();
+}
+let selBadge='';
+function showBadgeInfo(el,id,got){
+  const d=BADGES.find(x=>x.id===id);
+  if(!d){el.textContent=el.id==='newBInfo'?t('bdTapNew'):t('bdTap');return}
+  el.innerHTML=`<b>${esc(bName(d))}</b>${esc(got.has(d.id)?t('earnedTag'):t('notEarnedTag'))}: ${esc(bDesc(d))}`;
+}
+function pickBadge(list,info,id,pid){
+  const got=earned(pid);
+  for(const b of list.querySelectorAll('.bd'))b.setAttribute('aria-pressed',b.dataset.b===id?'true':'false');
+  showBadgeInfo(info,id,got);
+}
+
+/* ---------- game state ---------- */
+const G={mode:'idle',sel:0,level:0,plan:[],N:10,i:0,score:0,streak:0,rows:[],trial:null,signZ:60,signImg:IMG[0],player:'',session:'',before:new Set()};
+let idleSign=0,aheadZ=15,oncZ=70,oncZ2=44,oncZ3=17;
+const show=id=>{for(const p of document.querySelectorAll('.panel'))p.classList.toggle('on',p.id===id)};
+const fmtS=ms=>t('sec',{v:(ms/1000).toFixed(1)});
+
+function renderLevels(){
+  const best=store.get('rtr_best_v1',{})||{};
+  const item=(L,i)=>{const b=Number(best[L.n])||0;return `<button class="lv" data-l="${i}" aria-pressed="${i===G.sel}"><span class="n">${isAsm(L)?L.n:'+'}</span><span><span class="t">${esc(lvName(L))}</span><span class="d">${esc(lvDesc(L))}</span></span><span class="best">${b&&!isAsm(L)?esc(t('best',{n:b})):''}</span></button>`};
+  const pid=shownPid(),order=SHOWN,head={0:'grpAsm',2:'grpBonus'};if(isAsm(LV[G.sel])&&asmDone(pid,LV[G.sel].task)&&!isKey(pid)){const nx=SHOWN.find(i=>unlockedL(LV[i],pid));if(nx!==undefined)G.sel=nx}
+  const item2=(L,i)=>{if(unlockedL(L,pid))return item(L,i);const dn=isAsm(L)&&asmDone(pid,L.task);return `<button class="lv locked" data-l="${i}" aria-pressed="${i===G.sel}" aria-disabled="true"><span class="n">${isAsm(L)?L.n:'+'}</span><span><span class="t">${esc(lvName(L))} · ${esc(dn?t('doneTag'):t('locked'))}</span><span class="d">${esc(isAsm(L)?lockHint(L,pid):lvDesc(L))}</span>${isAsm(L)?'':`<span class="lk"><svg viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.2" width="8" height="6" rx="1.3" fill="currentColor"/><path d="M3.9 5.4V3.9a2.1 2.1 0 0 1 4.2 0v1.5" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>${esc(t('bonusHint'))}</span>`}</span><span class="best"></span></button>`};
+  $('#levels').innerHTML=order.map(i=>(head[i]?`<p class="group">${esc(t(head[i]))}</p>`:'')+item2(LV[i],i)+(i===1?studyNote(pid):'')).join('');
+  const L=LV[G.sel],un=unlockedL(L,pid);$('#go').disabled=!un;
+  $('#go').textContent=!un?(isAsm(L)&&asmDone(pid,L.task)?t('doneTag'):t('locked')):t('startMode',{name:lvName(L)});
+  $('#lockMsg').textContent=un?'':lockHint(L,pid);
+}
+function hud(on){
+  for(const id of ['#hProg','#hScore'])$(id).hidden=!on;
+  $('.hud').classList.toggle('play',on);
+  if(!on){$('#hStreak').hidden=true;return}
+  const test=isAsm(LV[G.level]);
+  $('#hProg').textContent=t(['marking','know','scenario'].includes(LV[G.level].task)?'hudQ':'hudSign',{i:Math.min(G.i+1,G.N),N:G.N});
+  $('#hScore').hidden=test;$('#hScore').textContent=t('hudScore',{s:G.score});
+  $('#hStreak').hidden=test||G.streak<3;$('#hStreak').textContent=t('hudStreak',{k:G.streak});
+}
+function reviewPlan(pid){
+  const hist=sinceReset(pid).filter(r=>taskOf(r)!=='which');/* includes Sign test answers, so a weak pre-test sign gets more practice */
+  const w=SIGNS.map(s=>{const rs=hist.filter(r=>r.sign_id===s.id);if(!rs.length)return 2;const ok=rs.filter(isOk),bad=1-ok.length/rs.length;const slow=ok.length&&mean(ok.map(r=>Number(r.rt_ms)))>3000;return 1+6*bad+(slow?1.5:0)});
+  const plan=[],cnt=SIGNS.map(()=>0);let prev=-1;
+  for(let t=0;t<10;t++){
+    const cand=SIGNS.map((_,i)=>(i!==prev&&cnt[i]<3)?w[i]:0),tot=cand.reduce((a,b)=>a+b,0);
+    let x=Math.random()*tot,i=0;for(;i<cand.length;i++){x-=cand[i];if(x<=0&&cand[i]>0)break}
+    if(i>=cand.length)i=cand.findIndex(c=>c>0);
+    plan.push({si:i});cnt[i]++;prev=i;
+  }
+  return plan;
+}
+function buildPlan(L,pid){
+  if(L.task==='know')return shuffle([...KNOW_S.map(si=>({si})),...KNOW_M.map(si=>({si,mk:true}))]);/* order is shuffled each time */
+  if(L.task==='scenario')return shuffle(SCEN.map((_,i)=>({si:i})));
+  if(L.task==='marking')return shuffle(MARKS.map((_,i)=>i)).map(si=>({si}));
+  if(L.task==='review')return reviewPlan(pid);
+  if(L.task==='design'){let vs=DESIGN.map((_,k)=>k%2?'redesign':'official');if(Math.random()<.5)vs=vs.map(v=>v==='official'?'redesign':'official');vs=shuffle(vs);return shuffle(DESIGN).map((si,k)=>({si,variant:vs[k]}))}
+  return shuffle(SIGNS.map((_,i)=>i)).map(si=>({si}));
+}
+function startLevel(li){
+  const L=LV[li];G.level=li;G.player=getPid();G.plan=buildPlan(L,G.player);G.N=G.plan.length;
+  G.i=0;G.score=0;G.streak=0;G.rows=[];G.before=earned(G.player);G.albumBefore=albumSet(G.player);G.unlockBefore=unlockSet(G.player);hideConseq();
+  G.cond=L.cond||(isAsm(L)?'day':isDark()?'dark_theme':'day');G.rideView=RIDE.type+':'+RIDE.color;
+  G.session=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  G.testRound=isAsm(L)?asmDoneSessions(G.player,L.task).length+1:'';
+  G.profile=profileFor(G.player)||{};G.lang=LANG;
+  $('#lvName').textContent=isAsm(L)||L.task==='which'?'':lvName(L);
+  window.scrollTo({top:0});startTrial();
+}
+function startTrial(){
+  const L=LV[G.level],spec=G.plan[G.i];
+  if(L.task==='scenario'){
+    const s=SCEN[spec.si];
+    G.trial={s,si:spec.si,variant:'',kind:'scn',test:true,opts:shuffle([0,1,2,3]),tStart:performance.now(),t0:0,shown:false,done:false};
+    G.signImg=null;G.signZ=0;G.mode='trial';
+    const a=$('#anim');a.innerHTML=scnSVG(s);a.classList.add('on');
+    $('#qText').textContent=t('qDo');$('#situ').hidden=false;$('#situ').textContent=scnTxt(s.sit);
+    $('#opts').className='opts';$('#opts').innerHTML=`<p class="wait">${esc(t('watch'))}</p>`;
+    $('#timer').hidden=false;setTimer(1);show('pPlay');hud(true);return;
+  }
+  const s=(L.task==='marking'||spec.mk)?MARKS[spec.si]:SIGNS[spec.si],which=L.task==='which',red=spec.variant==='redesign',mkq=!!s.mk;
+  G.trial={s,si:spec.si,variant:spec.variant||'',kind:which?'sign':'text',test:L.task==='know',
+    opts:which?shuffle([spec.si,...s.confuse.map(id=>IDX[id])]):shuffle([0,1,2,3]),
+    tStart:performance.now(),t0:0,shown:false,done:false};
+  G.signImg=mkq?null:red?IMGR[spec.si]:IMG[spec.si];
+  G.signZ=which?0:L.mode==='static'?5.2:L.zStart;G.mode='trial';
+  const a=$('#anim');
+  if(which){a.innerHTML=sceneSVG(s,true);a.classList.add('on');stillIfReduced(a)}else{a.classList.remove('on');a.innerHTML=''}
+  $('#qText').textContent=which?t('qWhich'):L.task==='know'?t(mkq?'qMeanMk':'qMean'):t('qWhat');
+  const sit=which||(mkq&&L.task!=='know');$('#situ').hidden=!sit;$('#situ').textContent=sit?sx(s,'situation'):'';
+  $('#opts').className='opts'+(which?' signs':'');
+  $('#opts').innerHTML=`<p class="wait">${esc(t('watch'))}</p>`;
+  $('#timer').hidden=!L.limit;setTimer(1);
+  show('pPlay');hud(true);
+}
+function stillIfReduced(a){if(matchMedia('(prefers-reduced-motion: reduce)').matches){const sv=a.querySelector('svg');try{sv.pauseAnimations();sv.setCurrentTime(1.4)}catch(e){}}}
+function showOpts(){
+  const T=G.trial,kb=i=>coarse?'':`<kbd>${i+1}</kbd>`;
+  $('#opts').innerHTML=T.kind==='sign'
+    ?T.opts.map((si,i)=>`<button class="opt sgn" data-i="${i}" aria-label="${esc(t('signOption',{n:i+1}))}">${kb(i)}${signSVG(SIGNS[si])}</button>`).join('')
+    :T.kind==='scn'
+    ?T.opts.map((o,i)=>`<button class="opt" data-i="${i}">${kb(i)}<span>${esc(scnTxt(T.s.acts[o]))}</span></button>`).join('')
+    :T.opts.map((o,i)=>`<button class="opt" data-i="${i}">${kb(i)}<span>${esc(optText(T.s,o,T.test))}</span></button>`).join('');
+  T.shown=true;T.t0=performance.now();T.sel=-1;T.first={};
+  const two=isAsm(LV[G.level]);$('#cfmRow').hidden=!two;if(two){$('#cfmBtn').textContent=t('cfmBtn');$('#cfmHint').textContent=t('cfmHint');$('#cfmBtn').disabled=true}
+}
+/* Study levels: a tap only selects. The answer is saved when Confirm is pressed. Time is measured to the first tap on the option that is finally confirmed. */
+function pickOpt(idx,stamp){
+  const T=G.trial;if(!T||T.done||!T.shown||!(idx>=0&&idx<T.opts.length))return;
+  if(!(idx in T.first))T.first[idx]=(typeof stamp==='number'&&stamp>T.t0-50&&stamp<=performance.now()+50)?stamp:performance.now();
+  T.sel=idx;document.querySelectorAll('.opt').forEach((b,i)=>{b.classList.toggle('picked',i===idx);b.setAttribute('aria-pressed',i===idx?'true':'false')});$('#cfmBtn').disabled=false;
+}
+function tapOpt(idx,stamp){if(G.trial&&isAsm(LV[G.level]))pickOpt(idx,stamp);else answer(idx,stamp)}
+$('#cfmBtn').addEventListener('click',()=>{const T=G.trial;if(T&&!T.done&&T.sel>=0)answer(T.sel,T.first[T.sel])});
+function setTimer(fr){const b=$('#tbar');fr=Math.max(0,Math.min(1,fr));b.style.transform=`scaleX(${fr})`;b.classList.toggle('low',fr<.3)}
+
+function answer(idx,stamp){
+  const T=G.trial;if(!T||T.done||!T.shown)return;T.done=true;$('#cfmRow').hidden=true;
+  const L=LV[G.level],now=performance.now();
+  const t=(typeof stamp==='number'&&stamp>T.t0-50&&stamp<=now+50)?stamp:now;
+  const timedOut=idx<0,rt=timedOut?L.limit:Math.max(0,Math.round(t-T.t0));
+  const scn=T.kind==='scn',target=T.kind==='sign'?T.si:0,correct=!timedOut&&(scn?T.s.acts[T.opts[idx]].c==='safest':T.opts[idx]===target),test=isAsm(L);
+  let pts=0;
+  if(!test){if(correct){G.streak++;const lim=L.limit||8000;pts=(100+Math.round(100*Math.max(0,1-rt/lim)))*(G.streak>=3?2:1);G.score+=pts}else G.streak=0}
+  document.querySelectorAll('.opt').forEach((b,i)=>{b.disabled=true;if(test){if(i===idx)b.classList.add('picked')}else if(T.opts[i]===target)b.classList.add('right');else if(i===idx)b.classList.add('wrong')});
+  const label=o=>T.kind==='sign'?SIGNS[o].id:scn?T.s.acts[o].e:optEN(T.s,o,T.test),P=G.profile||{};
+  const row={player:G.player,session:G.session,level:L.n,trial:G.i+1,sign_id:T.s.id,sign_name:T.s.name,options_shown:T.opts.map(label).join(' | '),chosen:timedOut?'':label(T.opts[idx]),correct:correct?1:0,timed_out:timedOut?1:0,rt_ms:rt,points:pts,timestamp:new Date().toISOString(),device:coarse?'touch':'mouse',version:VERSION,task:L.task,design_version:T.variant,
+    lang:G.lang,test_round:G.testRound,consent_at:P.consent_at||'',ride_type:P.ride_type||'',riding_years:P.riding_years||'',licence:P.licence||'',ride_freq:P.ride_freq||'',condition:G.cond,ride_view:G.rideView,org_name:'default',safety_class:scn&&!timedOut?T.s.acts[T.opts[idx]].c:''};
+  G.rows.push(row);ALL.push(row);storeOK=store.set('rtr_rows_v1',ALL);queueRow(row);
+  G.mode='lock';hud(true);
+  if(test){setTimeout(()=>{if(G.mode==='lock'&&G.trial===T){G.i++;if(G.i<G.N)startTrial();else testDone()}},350);return}
+  if(correct){sfx('right');if(G.streak===3)setTimeout(()=>sfx('streak'),260)}else{sfx('wrong');buzz([70,50,70])}
+  const cq=!correct&&L.mode==='approach'&&(!T.s.mk||!!T.s.what);/* 'What could happen' only after wrong answers in Levels 2 and 3 */
+  setTimeout(()=>{if(G.mode==='lock'&&G.trial===T){if(cq)consequence(row);else feedback(row)}},correct?650:cq?650:1100);
+}
+function feedback(r){
+  const T=G.trial,s=T.s,red=T.variant==='redesign';G.mode='fb';G.signZ=0;$('#timer').hidden=true;
+  const v=$('#verdict');v.className='verdict '+(r.correct?'ok':'no');
+  v.textContent=r.correct?t('correctPts',{p:r.points}):r.timed_out?t('timeUp'):t('notQuite');
+  $('#fbTime').textContent=r.timed_out?t('ranOut'):t('took',{t:fmtS(r.rt_ms)});
+  $('#fbSign').innerHTML=signSVG(s,false,red);$('#fbName').textContent=sx(s,'name');
+  $('#fbRef').textContent=red?t('draftRef',{ref:s.ref}):s.ref;
+  $('#fbMeaning').textContent=sx(s,'meaning');$('#fbTip').textContent=t('tipPrefix')+sx(s,'tip');
+  $('#next').textContent=G.i<G.N-1?t(s.mk?'nextQ':'nextSign'):t('seeResults');
+  const a=$('#anim');a.innerHTML=sceneSVG(s,false);a.classList.add('on');stillIfReduced(a);
+  show('pFb');$('#next').focus({preventScroll:true});
+}
+function results(){
+  G.mode='res';$('#anim').classList.remove('on');$('#timer').hidden=true;
+  const L=LV[G.level],ok=G.rows.filter(isOk).length,ans=G.rows.filter(r=>!r.timed_out);
+  $('#resTitle').textContent=lvDone(L);$('[data-i18n="thSign"]').textContent=t(L.task==='marking'?'thMark':'thSign');
+  $('#rScore').textContent=G.score;$('#rRight').textContent=`${ok} / ${G.N}`;
+  $('#rTime').textContent=ans.length?fmtS(mean(ans.map(r=>r.rt_ms))):'-';
+  $('#rRows').innerHTML=G.rows.map(r=>{const s=BYID[r.sign_id],red=r.design_version==='redesign';return `<tr><td><span class="sg">${signSVG(s,false,red)}<span>${esc(sx(s,'name'))}${r.design_version?` <span class="tag">${esc(red?t('tagRedesign'):t('tagOfficial'))}</span>`:''}</span></span></td><td class="${r.correct?'res-ok':'res-no'}">${esc(r.correct?t('resCorrect'):r.timed_out?t('resTimeUp'):t('resWrong'))}</td><td class="num">${r.timed_out?'':fmtS(r.rt_ms)}</td></tr>`}).join('');
+  const best=store.get('rtr_best_v1',{})||{};if(G.score>(Number(best[L.n])||0)){best[L.n]=G.score;store.set('rtr_best_v1',best)}
+  const fresh=BADGES.filter(b=>earned(G.player).has(b.id)&&!G.before.has(b.id));
+  $('#newB').hidden=!fresh.length;$('#newBTitle').textContent=fresh.length>1?t('newBadges'):t('newBadge');
+  $('#newBList').innerHTML=fresh.map(b=>badgeHTML(b,true,false)).join('');$('#newBInfo').textContent=t('bdTapNew');
+  const freshA=SIGNS.filter(x=>albumSet(G.player).has(x.id)&&!G.albumBefore.has(x.id));
+  $('#newA').hidden=!freshA.length;$('#newAList').textContent=freshA.map(x=>sx(x,'name')).join(', ');
+  if(fresh.length||freshA.length)setTimeout(()=>sfx('unlock'),200);
+  const freshU=LV.filter(x=>unlockSet(G.player).has(x.n)&&!G.unlockBefore.has(x.n));
+  $('#newU').hidden=!freshU.length;$('#newUList').textContent=freshU.map(L=>'“'+lvName(L)+'”').join(', ');
+  if(freshU.length&&!fresh.length&&!freshA.length)setTimeout(()=>sfx('unlock'),200);
+  const nx=NEXT_LV[G.level];$('#rNext').hidden=nx===undefined||!unlockedL(LV[nx],G.player);
+  show('pRes');hud(false);window.scrollTo({top:0});
+}
+
+/* ---------- researcher panel ---------- */
+let dl=null;
+const pct=(a,b)=>b?Math.round(100*a/b)+'%':'';
+const okTime=rs=>{const ok=rs.filter(isOk);return ok.length?fmtS(mean(ok.map(r=>Number(r.rt_ms)))):''};
+function dataPanel(){
+  if(!RES_UI)return;
+  G.mode='data';hud(false);
+  const ses=new Set(ALL.map(r=>r.session)).size;
+  $('#dCount').textContent=`${ALL.length} answer${ALL.length===1?'':'s'} from ${ses} session${ses===1?'':'s'} saved in this browser.`+(storeOK?'':' Saving is blocked here, so data lasts only until this page closes.');
+  $('#dModes').innerHTML=SHOWN.map(i=>LV[i]).map(L=>{const rs=ALL.filter(r=>Number(r.level)===L.n);return `<tr><td>${L.n}. ${esc(L.name)}</td><td class="num">${rs.length}</td><td class="num">${pct(rs.filter(isOk).length,rs.length)}</td><td class="num">${okTime(rs)}</td></tr>`}).join('');
+  const dcell=rs=>rs.length?`${pct(rs.filter(isOk).length,rs.length)}<br>${okTime(rs)||'-'}<br><span class="tag">n = ${rs.length}</span>`:'';
+  $('#dRows').innerHTML=SIGNS.map(s=>{const rs=ALL.filter(r=>r.sign_id===s.id);return `<tr><td><span class="sg">${signSVG(s)}${esc(s.name)}</span></td><td class="num">${rs.length}</td><td class="num">${pct(rs.filter(isOk).length,rs.length)}</td><td class="num">${okTime(rs)}</td></tr>`}).join('');
+  $('#dScn').innerHTML=SCEN.map(s=>{const rs=ALL.filter(r=>r.sign_id===s.id),sf=rs.filter(r=>r.safety_class==='safest').length,ac=rs.filter(r=>r.safety_class==='acceptable').length,us=rs.filter(r=>r.safety_class==='unsafe').length;return `<tr><td>${esc(s.name)}</td><td class="num">${rs.length}</td><td class="num">${sf}/${ac}/${us}</td><td class="num">${okTime(rs)}</td></tr>`}).join('');
+  $('#dMarks').innerHTML=MARKS.map(m=>{const rs=ALL.filter(r=>r.sign_id===m.id);return `<tr><td><span class="sg">${mkIcon(m)}${esc(m.name)}</span></td><td class="num">${rs.length}</td><td class="num">${pct(rs.filter(isOk).length,rs.length)}</td><td class="num">${okTime(rs)}</td></tr>`}).join('');
+  $('#dMsg').textContent='';$('#dText').hidden=true;$('#dConfirm').hidden=true;$('#dDown').hidden=!(dl||standalone());syncStatus();flush();
+  show('pData');window.scrollTo({top:0});
+}
+const standalone=()=>!(window.claude&&typeof window.claude.use==='function');
+function caps(){try{if(!standalone()){window.claude.use('downloads').then(d=>{dl=d||null;if(G.mode==='data')$('#dDown').hidden=!dl}).catch(()=>{})}}catch(e){}}
+
+/* ---------- events ---------- */
+$('#levels').addEventListener('click',e=>{const b=e.target.closest('.lv');if(!b)return;G.sel=+b.dataset.l;renderLevels()});
+$('#go').addEventListener('click',()=>requestStart(G.sel));
+$('#pid').addEventListener('input',()=>{renderBadges();renderLevels()});
+$('#badges').addEventListener('click',e=>{const b=e.target.closest('.bd');if(!b)return;selBadge=selBadge===b.dataset.b?'':b.dataset.b;pickBadge($('#badges'),$('#bdInfo'),selBadge,shownPid())});
+$('#newBList').addEventListener('click',e=>{const b=e.target.closest('.bd');if(!b)return;const id=b.getAttribute('aria-pressed')==='true'?'':b.dataset.b;pickBadge($('#newBList'),$('#newBInfo'),id,G.player)});
+$('#opts').addEventListener('pointerdown',e=>{const b=e.target.closest('.opt');if(b&&e.isPrimary)tapOpt(+b.dataset.i,e.timeStamp)});
+$('#opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b)tapOpt(+b.dataset.i,e.timeStamp)});
+document.addEventListener('keydown',e=>{if(G.mode==='trial'&&G.trial&&G.trial.shown&&/^[1-4]$/.test(e.key))tapOpt(+e.key-1,e.timeStamp)});
+$('#next').addEventListener('click',()=>{G.i++;if(G.i<G.N)startTrial();else results()});
+const NEXT_LV={2:3,3:4,4:5};
+$('#rNext').addEventListener('click',()=>{const nx=NEXT_LV[G.level];if(nx===undefined)return;G.sel=nx;startLevel(nx)});
+$('#rAgain').addEventListener('click',()=>startLevel(G.level));
+$('#rHome').addEventListener('click',home);
+$('#toData').addEventListener('click',dataPanel);
+$('#dBack').addEventListener('click',home);
+$('#dCopy').addEventListener('click',async()=>{
+  const csv=toCSV(ALL);
+  try{await navigator.clipboard.writeText(csv);$('#dMsg').textContent=`Copied ${ALL.length} rows. Paste them into Excel or Google Sheets.`}
+  catch(e){const t=$('#dText');t.value=csv;t.hidden=false;t.focus();t.select();$('#dMsg').textContent="Copying was blocked here. The data is selected below, so copy it by hand."}
+});
+$('#dDown').addEventListener('click',async()=>{
+  const name=`read-the-road-${new Date().toISOString().slice(0,10)}.csv`,csv=toCSV(ALL);
+  try{
+    if(dl)await dl.save({filename:name,data:csv});
+    else{const u=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),3000)}
+    $('#dMsg').textContent='Saved '+name+'.'
+  }catch(e){$('#dMsg').textContent='The download did not go through. Use Copy CSV instead.'}
+});
+$('#dClear').addEventListener('click',()=>{$('#dConfirm').hidden=false});
+$('#dNo').addEventListener('click',()=>{$('#dConfirm').hidden=true});
+$('#dYes').addEventListener('click',()=>{ALL=[];storeOK=store.set('rtr_rows_v1',ALL);store.set('rtr_profile_v1',{});OUTBOX=[];store.set('rtr_outbox_v1',OUTBOX);SENT=0;store.set('rtr_sent_v1',0);dataPanel();$('#dMsg').textContent='All saved answers and consent records were deleted.'});
+function home(){G.mode='idle';hud(false);hideConseq();$('#anim').classList.remove('on');$('#timer').hidden=true;renderLevels();renderBadges();show('pStart');window.scrollTo({top:0})}
+
+
+/* ---------- restart / reset menu (on every screen) ---------- */
+let sheetFrom='',toastT=0;
+function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},3500)}
+function openSheet(){
+  sheetFrom=G.mode;
+  if(G.mode==='trial'){G.mode='paused';$('#opts').innerHTML=`<p class="wait">${esc(t('paused'))}</p>`;$('#timer').hidden=true}
+  const inLevel=['paused','lock','fb','res','done','conseq'].includes(sheetFrom==='trial'?'paused':sheetFrom);renderSound();
+  $('#shLevel').hidden=!inLevel||isAsm(LV[G.level]);$('#shLevel').textContent=t('shLevel');$('#shHome').hidden=sheetFrom==='idle';
+  $('#shConfirm').hidden=true;$('#shReset').hidden=false;
+  $('#sheet').hidden=false;(inLevel&&!$('#shLevel').hidden?$('#shLevel'):sheetFrom==='idle'?$('#shReset'):$('#shHome')).focus();
+}
+function closeSheet(resume){
+  $('#sheet').hidden=true;$('#menuBtn').focus({preventScroll:true});
+  if(resume&&G.mode==='paused')startTrial();
+}
+$('#menuBtn').addEventListener('click',openSheet);
+$('#shCancel').addEventListener('click',()=>closeSheet(true));
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')closeSheet(true)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet(true)});
+$('#shLevel').addEventListener('click',()=>{closeSheet(false);startLevel(G.level)});
+$('#shHome').addEventListener('click',()=>{closeSheet(false);home()});
+$('#shReset').addEventListener('click',()=>{
+  const pid=['idle','data','consent'].includes(G.mode)?shownPid():(G.player||shownPid());
+  $('#shNote').textContent=t('shNote',{pid});
+  $('#shResetYes').dataset.pid=pid;$('#shReset').hidden=true;$('#shConfirm').hidden=false;$('#shResetYes').focus();
+});
+$('#shResetYes').addEventListener('click',()=>{
+  const pid=$('#shResetYes').dataset.pid||shownPid(),m=store.get('rtr_reset_v1',{})||{};
+  m[pid]=new Date().toISOString();store.set('rtr_reset_v1',m);store.set('rtr_best_v1',{});
+  selBadge='';closeSheet(false);
+  if(G.mode==='paused'||G.mode==='lock'||G.mode==='fb'||G.mode==='res')G.before=earned(G.player);
+  if(G.mode==='paused')startTrial();
+  renderLevels();renderBadges();toast(t('toastReset',{pid}));
+});
+
+
+/* ---------- language switch, consent and the study test ---------- */
+function applyLang(){
+  document.documentElement.lang=LANG==='hi'?'hi':'en';
+  for(const el of document.querySelectorAll('[data-i18n]'))el.textContent=t(el.dataset.i18n);
+  for(const el of document.querySelectorAll('[data-i18n-ph]'))el.placeholder=t(el.dataset.i18nPh);
+  for(const el of document.querySelectorAll('[data-i18n-aria]'))el.setAttribute('aria-label',t(el.dataset.i18nAria));
+  for(const b of document.querySelectorAll('.lang button'))b.setAttribute('aria-pressed',b.dataset.lang===LANG?'true':'false');
+  renderLevels();renderBadges();renderSound();if(G.mode==='consent')buildConsent(true);
+}
+function setLang(l){LANG=l==='hi'?'hi':'en';store.set('rtr_lang',LANG);applyLang()}
+for(const g of document.querySelectorAll('.lang'))g.addEventListener('click',e=>{const b=e.target.closest('button[data-lang]');if(b)setLang(b.dataset.lang)});
+let pendingLevel=0;
+function requestStart(li){
+  const pid=getPid();if(!unlockedL(LV[li],pid))return;
+  if(profileFor(pid)){startLevel(li);return}
+  pendingLevel=li;G.mode='consent';hud(false);$('#cTick').checked=false;buildConsent(false);show('pConsent');window.scrollTo({top:0});
+}
+function buildConsent(keep){
+  const prev={};if(keep)for(const q of QUESTIONS){const c=document.querySelector(`input[name="${q.key}"]:checked`);if(c)prev[q.key]=c.value}
+  $('#cForm').innerHTML=QUESTIONS.map(q=>`<fieldset><legend class="ql">${esc(LANG==='hi'?q.hi:q.en)}</legend><div class="choices">${q.opts.map(o=>`<label><input type="radio" name="${q.key}" value="${o[0]}"${prev[q.key]===o[0]?' checked':''}>${esc(LANG==='hi'?o[2]:o[1])}</label>`).join('')}</div></fieldset>`).join('');
+  checkConsent();
+}
+function consentAnswers(){const a={};for(const q of QUESTIONS){const c=document.querySelector(`input[name="${q.key}"]:checked`);if(c)a[q.key]=c.value}return a}
+function checkConsent(){const a=consentAnswers(),ok=Object.keys(a).length===QUESTIONS.length&&$('#cTick').checked;$('#cAgree').disabled=!ok;$('#cHint').textContent=ok?'':t('cHint');return ok}
+$('#cForm').addEventListener('change',checkConsent);
+$('#cTick').addEventListener('change',checkConsent);
+$('#cAgree').addEventListener('click',()=>{
+  if(!checkConsent())return;
+  const pid=getPid(),all=profiles();all[pid]={consent_at:new Date().toISOString(),consent_v:CONSENT_V,...consentAnswers()};store.set('rtr_profile_v1',all);
+  startLevel(pendingLevel);
+});
+$('#cNo').addEventListener('click',home);
+$('#dSend').addEventListener('click',()=>{syncErr='';flush();$('#dSync').textContent='Sending...'});
+function testDone(){
+  G.mode='done';$('#anim').classList.remove('on');$('#timer').hidden=true;hud(false);
+  $('#tdBody').textContent=t(LV[G.level].task==='know'?'tdBodyK':'tdBodyS',{pid:G.player});
+  $('#tdReview').hidden=!bothDone(G.player);$('#tdNext').hidden=!(asmDone(G.player,'know')&&!asmDone(G.player,'scenario')&&LV[G.level].task==='know');$('#tdHome').hidden=!$('#tdNext').hidden?true:false;$('#tdAbout').hidden=$('#tdNext').hidden;$('#tdAbout').textContent=t('aboutScn');show('pTestDone');window.scrollTo({top:0});
+}
+$('#tdHome').addEventListener('click',home);
+$('#tdNext').addEventListener('click',()=>requestStart(1));
+const bothDone=pid=>asmDone(pid,'know')&&asmDone(pid,'scenario');
+function lastSession(pid,task){const ss=asmDoneSessions(pid,task);let best=null,bt='';for(const k of ss){const rs=ALL.filter(r=>r.player===pid&&r.session===k);const ts=rs.reduce((m,r)=>r.timestamp>m?r.timestamp:m,'');if(!best||ts>bt){best=k;bt=ts}}return best?ALL.filter(r=>r.player===pid&&r.session===best).sort((a,b)=>a.trial-b.trial):[]}
+function showReview(){
+  const pid=G.player||getPid(),esc2=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const kr=lastSession(pid,'know'),sr=lastSession(pid,'scenario'),all=[...SIGNS,...MARKS];
+  let h=`<h3>${esc2(t('rvK'))}</h3><p class="lead"><b>${esc2(t('rvOf',{a:kr.filter(isOk).length,b:kr.length}))}</b></p><ul class="rvl">`;
+  for(const r of kr){const x=all.find(q=>q.id===r.sign_id);if(!x)continue;const ok=isOk(r);let mine='';for(let o=0;o<=x.tWrong.length;o++)if(optEN(x,o,true)===r.chosen)mine=optText(x,o,true);
+    h+=`<li class="${ok?'rok':'rno'}"><div>${ok?'✓':'✗'} ${esc2(sx(x,'name'))}</div>`+(ok?'':`<div class="rs">${esc2(t('rvYours'))}: ${esc2(mine||r.chosen)}<br>${esc2(t('rvAns'))}: ${esc2(optText(x,0,true))}</div>`)+`</li>`}
+  h+=`</ul><h3>${esc2(t('rvS'))}</h3>`;
+  const n=c=>sr.filter(r=>r.safety_class===c).length;
+  h+=`<p class="lead">${esc2(t('rvSc',{a:n('safest'),b:n('acceptable'),c:n('unsafe'),d:sr.filter(r=>!r.safety_class).length}))}</p><ul class="rvl">`;
+  const lab={safest:'rvSafestL',acceptable:'rvAccL',unsafe:'rvUnsafeL'};
+  for(const r of sr){const sc=SCEN.find(q=>q.id===r.sign_id);if(!sc)continue;const mine=sc.acts.find(a=>a.e===r.chosen),best=sc.acts.find(a=>a.c==='safest');
+    h+=`<li class="${r.safety_class==='safest'?'rok':'rno'}"><div>${r.safety_class==='safest'?'✓':'•'} ${esc2(sc.name)} <span class="tag">${esc2(r.safety_class?t(lab[r.safety_class]):t('rvNone'))}</span></div>`
+     +`<div class="rs">${mine?esc2(t('rvYours'))+': '+esc2(LANG==='hi'?mine.h:mine.e)+'<br>':''}`+(r.safety_class==='safest'?'':esc2(t('rvSafest'))+': '+esc2(LANG==='hi'?best.h:best.e))+`</div></li>`}
+  h+='</ul>';$('#rvBody').innerHTML=h;show('pReview');window.scrollTo({top:0});
+}
+$('#tdReview').addEventListener('click',showReview);$('#rvHome').addEventListener('click',home);
+
+
+
+
+/* ---------- sound and vibration (never in the Sign test) ---------- */
+let AC=null,soundOn=store.get('rtr_sound','on')!=='off';
+function ac(){if(!soundOn)return null;try{if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function tone(f,dur,type,vol,when,f2){const a=ac();if(!a)return;const t0=a.currentTime+(when||0),o=a.createOscillator(),g=a.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+dur);g.gain.setValueAtTime(.0001,t0);g.gain.exponentialRampToValueAtTime(vol||.15,t0+.012);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(g);g.connect(a.destination);o.start(t0);o.stop(t0+dur+.05)}
+function noise(dur,vol,freq){const a=ac();if(!a)return;const n=Math.floor(a.sampleRate*dur),buf=a.createBuffer(1,n,a.sampleRate),d=buf.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);const src=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();src.buffer=buf;f.type='bandpass';f.frequency.value=freq;f.Q.value=.7;g.gain.value=vol;src.connect(f);f.connect(g);g.connect(a.destination);src.start()}
+const SFX={
+ right:()=>{tone(988,.18,'sine',.16);tone(1319,.3,'sine',.13,.09)},
+ wrong:()=>tone(190,.28,'triangle',.24,0,85),
+ streak:()=>{tone(440,.11,'square',.05);tone(440,.11,'square',.05,.15)},
+ unlock:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.22,'sine',.12,i*.08)),
+ honk:()=>{tone(392,.38,'square',.06);tone(494,.38,'square',.045)},
+ skid:()=>noise(.6,.3,1500)
+};
+function sfx(k){if(soundOn&&SFX[k])try{SFX[k]()}catch(e){}}
+function buzz(p){if(soundOn&&navigator.vibrate)try{navigator.vibrate(p)}catch(e){}}
+const SND_ON='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a3 3 0 0 1 0 6M18.5 6.5a7 7 0 0 1 0 11"/>',SND_OFF='<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>';
+function renderSound(){const b=$('#sndBtn');b.setAttribute('aria-pressed',soundOn?'true':'false');b.querySelector('svg').innerHTML=soundOn?SND_ON:SND_OFF;$('#sndLbl').textContent=soundOn?t('soundOn'):t('soundOff');$('#shSound').textContent=soundOn?t('shSoundOn'):t('shSoundOff')}
+function setSound(on){soundOn=on;store.set('rtr_sound',on?'on':'off');renderSound();if(on)sfx('right')}
+$('#sndBtn').addEventListener('click',()=>setSound(!soundOn));
+$('#shSound').addEventListener('click',()=>setSound(!soundOn));
+document.addEventListener('pointerdown',()=>{if(soundOn)ac()},{once:true});
+
+/* ---------- sign album: a card unlocks after 3 correct answers (Sign test not counted) ---------- */
+function albumCounts(pid){const c={};for(const r of statsFor(pid).rows)if(isOk(r))c[r.sign_id]=(c[r.sign_id]||0)+1;return c}
+function albumSet(pid){const c=albumCounts(pid);return new Set(SIGNS.filter(x=>(c[x.id]||0)>=3).map(x=>x.id))}
+function openAlbum(){
+  G.mode='album';hud(false);hideConseq();$('#anim').classList.remove('on');const c=albumCounts(shownPid());
+  $('#album').innerHTML=SIGNS.map(x=>{const k=Math.min(3,c[x.id]||0),got=k>=3;return `<button class="acard ${got?'got':'locked'}" data-s="${x.id}">${signSVG(x)}<span>${esc(sx(x,'name'))}</span><span class="dots" role="img" aria-label="${esc(t('albumProg',{k}))}">${[0,1,2].map(i=>`<i class="${i<k?'on':''}"></i>`).join('')}</span></button>`}).join('');
+  $('#alMsg').textContent='';show('pAlbum');window.scrollTo({top:0});
+}
+function openCard(x){
+  G.mode='card';$('#cdSign').innerHTML=signSVG(x);$('#cdName').textContent=sx(x,'name');$('#cdRef').textContent=x.ref;
+  $('#cdMeaning').textContent=sx(x,'meaning');$('#cdTip').textContent=t('tipPrefix')+sx(x,'tip');
+  const a=$('#anim');a.innerHTML=sceneSVG(x,false);a.classList.add('on');stillIfReduced(a);show('pCard');window.scrollTo({top:0});
+}
+$('#album').addEventListener('click',e=>{const b=e.target.closest('.acard');if(!b)return;const x=BYID[b.dataset.s],k=Math.min(3,albumCounts(shownPid())[x.id]||0);
+  if(k<3){$('#alMsg').textContent=`${sx(x,'name')}: ${t(3-k===1?'albumLocked1':'albumLocked',{r:3-k})}`;return}openCard(x)});
+$('#toAlbum').addEventListener('click',openAlbum);$('#alHome').addEventListener('click',home);$('#cdBack').addEventListener('click',openAlbum);
+
+/* ---------- 'What could happen': short near-miss scenes after a wrong answer in Levels 2 and 3 ---------- */
+const once=(shape,path,dur,extra='')=>`<g>${shape}<animateMotion dur="${dur}s" fill="freeze" path="${path}" rotate="auto" ${extra}/></g>`;
+const skidMark=(d,b,dur)=>`<path d="${d}" fill="none" stroke="#2a2a2a" stroke-width="1.4" stroke-linecap="round" stroke-dasharray="300" stroke-dashoffset="300" opacity=".75"><animate attributeName="stroke-dashoffset" from="300" to="0" begin="${b}s" dur="${dur}s" fill="freeze"/></path>`;
+const burst=(x,y,at)=>{let d='';for(let i=0;i<16;i++){const r=i%2?4.5:9,a=Math.PI*2*i/16-Math.PI/2;d+=(i?'L':'M')+(r*Math.cos(a)).toFixed(1)+' '+(r*Math.sin(a)).toFixed(1)}
+  return `<g transform="translate(${x} ${y})"><g opacity="0"><animate attributeName="opacity" from="0" to="1" begin="${at}s" dur=".06s" fill="freeze"/><animateTransform attributeName="transform" type="scale" values=".3;1.25;1" begin="${at}s" dur=".3s" fill="freeze"/><path d="${d}Z" fill="#ffd23f" stroke="${RED}" stroke-width="1.4"/><text y="3.6" font-size="9.5" font-weight="800" text-anchor="middle" font-family="Arial" fill="${RED}">!</text></g></g>`};
+const puff=(x,y,at)=>[0,1,2].map(i=>`<circle cx="${x+(i-1)*5}" cy="${y+(i%2)*3}" r="0" fill="#c9b48a" opacity=".9"><animate attributeName="r" from="0" to="${5+i}" begin="${at+i*.07}s" dur=".5s" fill="freeze"/><animate attributeName="opacity" from=".9" to="0" begin="${at+i*.07+.3}s" dur=".6s" fill="freeze"/></circle>`).join('');
+const truckR=c=>`<rect x="-14" y="-9" width="28" height="18" rx="2.5" fill="${c}" stroke="#fff" stroke-width="1"/>`;
+const DECEL='keyPoints="0;0.82;1" keyTimes="0;0.55;1" calcMode="linear"';
+const CQ={
+ tjunc:{at:1.4,snd:'honk',d:()=>road('M100 125V30')+road('M-5 26H205',26)+skidMark('M95 72V34',.85,.6)+once(car('#3d6fd1'),'M-12 21H78','1.5',DECEL)+once(BIKE,'M95 125V31','1.5',DECEL)+burst(110,13,1.4)},
+ hairpin:{at:1.4,snd:'skid',d:()=>road('M70 125V55a30 30 0 0 1 60 0v70')+skidMark('M65 82V42Q64 32 60 22',.7,.75)+once(BIKE,'M65 125V42Q64 32 59 19','1.5')+puff(59,19,1.4)+burst(76,12,1.45)},
+ stagger:{at:1.35,snd:'honk',d:()=>road('M100 125V-5')+road('M100 84H205')+road('M-5 40H100')+skidMark('M95 116V93',.8,.5)+once(car('#e0a530'),'M212 79H104','1.4',DECEL)+once(BIKE,'M95 125V93','1.4',DECEL)+burst(116,93,1.35)},
+ aheadRight:{at:1.5,snd:'honk',d:()=>road('M100 125V-5')+road('M100 50H205')+road('M-5 50H100')+`<path d="M36 40l16 16M52 40 36 56" stroke="${RED}" stroke-width="4" stroke-linecap="round"/>`+once(BIKE,'M95 125V58Q95 45 85 45H55','1.6',DECEL)+once(car('#3d6fd1'),'M-12 45H38','1.6',DECEL)+burst(47,30,1.5)},
+ restrEnd:{at:1.4,snd:'honk',d:()=>road('M100 125V-5')+`<circle cx="76" cy="92" r="9" fill="#fff" stroke="${RED}" stroke-width="3"/><text x="76" y="95.5" font-size="9" font-weight="700" text-anchor="middle" font-family="Arial">30</text><circle cx="76" cy="38" r="9" fill="#fff" stroke="#555" stroke-width=".6"/><path d="M82.36 31.64 69.64 44.36" stroke="${K}" stroke-width="1.6"/>`+once(BIKE,'M95 125V48','1.0','keyPoints="0;0.9;1" keyTimes="0;0.6;1" calcMode="linear"')+skidMark('M95 98V64',.9,.5)+once(car('#3d6fd1'),'M95 150V61','1.5',DECEL)+burst(112,55,1.4)},
+ dip:{at:1.3,snd:'skid',d:()=>`<rect width="200" height="120" fill="#dbeaf6"/><path d="M0 56H60Q100 101 140 56H200V120H0Z" fill="#a5c184"/><ellipse cx="100" cy="78" rx="12" ry="2.5" fill="#6aa6d8"/><path d="M0 56H60Q100 101 140 56H200" fill="none" stroke="${RD}" stroke-width="5"/>`+[0,1,2,3].map(i=>`<circle cx="${94+i*4}" cy="78" r="1.6" fill="#6aa6d8" opacity="0"><animate attributeName="opacity" values="0;1;0" begin=".72s" dur=".55s" fill="freeze"/><animate attributeName="cy" from="78" to="${64-i*2}" begin=".72s" dur=".55s" fill="freeze"/></circle>`).join('')+once(BIKE,'M-12 51H60Q100 96 140 51Q160 26 176 42L186 49','1.6')+burst(172,30,1.3)},
+ gravel:{at:1.35,snd:'skid',d:()=>{let g='';for(let i=0;i<36;i++)g+=`<circle cx="${89+(i*37)%23}" cy="${30+(i*53)%50}" r="1.3" fill="#3b2f25"/>`;
+   const fly=[0,1,2,3,4].map(i=>`<circle cx="104" cy="44" r="1.4" fill="#3b2f25"><animate attributeName="cx" from="104" to="${96+i*6}" begin="1s" dur=".5s" fill="freeze"/><animate attributeName="cy" from="44" to="${52+(i%3)*6}" begin="1s" dur=".5s" fill="freeze"/></circle>`).join('');
+   return road('M100 125V-5')+g+skidMark('M95 100V64Q95 50 105 42',.6,.8)+fly+once(BIKE,'M95 125V64Q95 48 108 38L113 34','1.5')+burst(130,24,1.35)}},
+ horn:{at:1.4,snd:'honk',d:()=>`<path d="M110 125V72Q112 46 150 42H205V125Z" fill="#7fa35f"/>`+road('M95 125V70Q95 25 140 25H205',22)+once(car('#3d6fd1'),'M212 30H140Q104 30 97 60','1.5',DECEL)+once(BIKE,'M90 125V74','1.5',DECEL)+burst(76,62,1.4)},
+ median:{at:1.4,snd:'honk',d:()=>road('M78 125V-5')+road('M122 125V-5')+`<rect x="89" y="-5" width="22" height="55" fill="#8db36b"/><rect x="89" y="72" width="22" height="55" fill="#8db36b"/><rect x="89" y="50" width="22" height="22" fill="${RD}"/>`+skidMark('M73 108V73',.85,.55)+once(BIKE,'M73 125V73','1.5',DECEL)+once(car('#3d6fd1'),'M117 -12V52Q117 62 107 62H93Q83 62 79 55','1.5',DECEL)+burst(58,64,1.4)},
+ width:{at:1.4,snd:'honk',d:()=>road('M100 125V-5',46)+`<rect x="80" y="44" width="5" height="10" rx="1" fill="#333"/><rect x="115" y="44" width="5" height="10" rx="1" fill="#333"/><text x="100" y="40" font-size="8" text-anchor="middle" font-family="Arial" font-weight="700" fill="#222">2 m</text>`+skidMark('M100 120V95',.9,.5)+once(truckR('#e0a530'),'M100 132V70','1.5',DECEL)+once(BIKE,'M100 150V93','1.5',DECEL)+burst(122,88,1.4)}
+};
+const cqSVG=x=>`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120" aria-hidden="true"><defs><clipPath id="cqc"><rect width="200" height="120" rx="10"/></clipPath></defs><g clip-path="url(#cqc)"><rect width="200" height="120" fill="${GR}"/>${x.mk?mkScene(x,'wrong'):CQ[x.scene].d()}</g>${legend()}</svg>`;
+let cqTimers=[];
+function hideConseq(){cqTimers.forEach(clearTimeout);cqTimers=[];$('#conseq').hidden=true;$('#cqArt').innerHTML='';$('.stage').classList.remove('shake')}
+function consequence(row){
+  const x=G.trial.s,C=x.mk?{at:x.cqAt,snd:x.cqSnd}:CQ[x.scene];G.mode='conseq';G.cqRow=row;G.signZ=0;$('#timer').hidden=true;
+  $('#cqTitle').textContent=t('whatTitle');$('#cqText').textContent=sx(x,'what');$('#cqSkip').textContent=t('tapContinue');
+  $('#cqArt').innerHTML=cqSVG(x);$('#conseq').hidden=false;
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduce){const sv=$('#cqArt svg');try{sv.pauseAnimations();sv.setCurrentTime(C.at+.4)}catch(e){}}
+  cqTimers.push(setTimeout(()=>{sfx(C.snd);if(!reduce){const st=$('.stage');st.classList.remove('shake');void st.offsetWidth;st.classList.add('shake')}},C.at*1000));
+  cqTimers.push(setTimeout(endConseq,(C.at+1.7)*1000));
+}
+function endConseq(){if(G.mode!=='conseq')return;const r=G.cqRow;hideConseq();feedback(r)}
+$('#conseq').addEventListener('click',endConseq);
+
+/* ---------- road scene ---------- */
+const cv=$('#cv'),ctx=cv.getContext('2d');
+let W=0,H=0,dpr=1,hy=0,span=1,f=1;
+function fit(){const r=cv.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.max(1,Math.round(W*dpr));cv.height=Math.max(1,Math.round(H*dpr))}
+const ro=new ResizeObserver(fit);ro.observe(cv);fit();
+const yAt=z=>hy+f/z,frac=y=>(y-hy)/span,cx=y=>W/2+W*.33*frac(y),hw=y=>W*.02+W*.62*frac(y);
+const DAY={sky0:'#7fb7e6',sky1:'#dcecf7',hill:'#9bbd8a',ground:'#b5cc8e',shoulder:'#cbb68f',road:'#6a6f77',line:'#f4f4f0',shrub:'#6f9b4f',shrubD:'#4f7a38',bar:'#1c1e22'};
+const RAIN={sky0:'#66717d',sky1:'#a3acb5',hill:'#77867d',ground:'#8b9c7a',shoulder:'#988c71',road:'#4b5057',line:'#d5d8db',shrub:'#56734a',shrubD:'#425b39',bar:'#1c1e22'};
+const FOG={sky0:'#ccd2d6',sky1:'#e2e6e8',hill:'#d3d9d6',ground:'#c5cdc0',shoulder:'#cfc8b7',road:'#959ba1',line:'#eceeef',shrub:'#a3b39b',shrubD:'#93a28b',bar:'#1c1e22'};
+const HAZE={night:{c:'5,8,18',f:z=>Math.min(.86,Math.max(0,(z-7)/22))},rain:{c:'140,149,159',f:z=>Math.min(.55,Math.max(0,(z-9)/45))},fog:{c:'226,230,233',f:z=>Math.min(.9,Math.max(0,(z-5)/24))}};
+function sceneCond(){const L=LV[G.level],inLv=['trial','lock','fb','paused','conseq'].includes(G.mode);if(inLv&&L.cond)return L.cond;if(inLv&&isAsm(L))return 'day';return 'theme'}
+function shade(hex,k){const v=parseInt(hex.slice(1),16),f=c=>Math.round(k<0?c*(1+k):c+(255-c)*k);return `rgb(${f(v>>16)},${f(v>>8&255)},${f(v&255)})`}
+const NIGHT={sky0:'#0b1330',sky1:'#27335a',hill:'#18243a',ground:'#17231c',shoulder:'#2a2a26',road:'#2b2e34',line:'#c9ccd2',shrub:'#18301f',shrubD:'#10221a',bar:'#0d0e11'};
+const mq=matchMedia('(prefers-color-scheme: dark)');
+const isDark=()=>{const t=document.documentElement.getAttribute('data-theme');return t?t==='dark':mq.matches};
+function quad(m,col){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(cx(hy)-hw(hy)*m,hy);ctx.lineTo(cx(hy)+hw(hy)*m,hy);ctx.lineTo(cx(H)+hw(H)*m,H);ctx.lineTo(cx(H)-hw(H)*m,H);ctx.fill()}
+function edge(sd,col){ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(cx(hy)+sd*hw(hy)*.99,hy);ctx.lineTo(cx(H)+sd*hw(H)*.99,H);ctx.lineTo(cx(H)+sd*hw(H)*.955,H);ctx.lineTo(cx(hy)+sd*hw(hy)*.955,hy);ctx.fill()}
+/* roadside trees: flat 2D sprites drawn once (neem, eucalyptus, mango), some with the white and red painted trunk band seen on Indian roads */
+const TREE_TYPES=[
+ {cx:100,cy:92,rx:74,ry:56,n:18,r0:17,r1:29,trunkTop:128,bw:9,tw:4.5,br:[[-30,-34],[30,-40],[0,-46]],h:2.3,day:{trunk:'#6b4b2e',trunkD:'#4b3320',l0:'#2c5a28',l1:'#3d7832',l2:'#62a046'},night:{trunk:'#2b2018',trunkD:'#1d150f',l0:'#0d1d11',l1:'#132a18',l2:'#1c3a22'}},
+ {cx:100,cy:78,rx:38,ry:66,n:15,r0:11,r1:20,trunkTop:52,bw:6,tw:2.4,br:[[-14,-30],[16,-38]],h:2.9,day:{trunk:'#cdbfa6',trunkD:'#a99a80',l0:'#4a6a38',l1:'#698b4b',l2:'#93ae68'},night:{trunk:'#3d3a33',trunkD:'#2b2924',l0:'#14211a',l1:'#1b2e20',l2:'#26402b'}},
+ {cx:100,cy:112,rx:80,ry:60,n:22,r0:19,r1:31,trunkTop:150,bw:10,tw:6,br:[[-34,-26],[34,-30]],h:2.0,day:{trunk:'#5e4128',trunkD:'#432d1b',l0:'#1f441d',l1:'#2c5e27',l2:'#4a8236'},night:{trunk:'#261c14',trunkD:'#18110c',l0:'#0a170d',l1:'#102314',l2:'#18331d'}}
+];
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const TREE_SPR={day:null,night:null};
+function makeTree(T,pal,seed,paint,night){
+  const R=1.6,c=document.createElement('canvas');c.width=200*R;c.height=260*R;
+  const g=c.getContext('2d');if(!g)return null;g.scale(R,R);const r=rng(seed);
+  if(!night){g.fillStyle='rgba(30,40,20,.22)';g.beginPath();g.ellipse(108,251,T.rx*.8,9,0,0,7);g.fill()}
+  const base=250,top=T.trunkTop,lean=(r()-.5)*8;
+  g.fillStyle=pal.trunk;g.beginPath();g.moveTo(100-T.bw,base);g.quadraticCurveTo(100-T.bw*.8,(base+top)/2,100+lean-T.tw,top);g.lineTo(100+lean+T.tw,top);g.quadraticCurveTo(100+T.bw*.8,(base+top)/2,100+T.bw,base);g.closePath();g.fill();
+  g.fillStyle=pal.trunkD;g.beginPath();g.moveTo(100+T.bw*.25,base);g.quadraticCurveTo(100+T.bw*.5,(base+top)/2,100+lean+T.tw*.2,top);g.lineTo(100+lean+T.tw,top);g.quadraticCurveTo(100+T.bw*.8,(base+top)/2,100+T.bw,base);g.closePath();g.fill();
+  g.strokeStyle=pal.trunk;g.lineCap='round';
+  for(const[bx,by]of T.br){g.lineWidth=T.tw*1.3;g.beginPath();g.moveTo(100+lean,top+10);g.quadraticCurveTo(100+lean+bx*.3,top+by*.6,100+lean+bx,top+by);g.stroke()}
+  if(paint){const y0=base-34,y1=base;g.save();g.beginPath();g.rect(100-T.bw-1,y0,T.bw*2+2,y1-y0);g.clip();
+    g.fillStyle=night?'#8d929a':'#f3f1ea';g.fillRect(100-T.bw-2,y0,T.bw*2+4,y1-y0);
+    g.fillStyle=night?'#5b2a2a':'#c8332b';g.fillRect(100-T.bw-2,y0+9,T.bw*2+4,6);
+    g.fillStyle='rgba(0,0,0,.18)';g.fillRect(100+T.bw*.3,y0,T.bw,y1-y0);g.restore()}
+  const B=[];for(let i=0;i<T.n;i++){const a=r()*Math.PI*2,d=Math.sqrt(r());B.push({x:T.cx+Math.cos(a)*T.rx*d*.78,y:T.cy+Math.sin(a)*T.ry*d*.78,r:T.r0+r()*(T.r1-T.r0)})}
+  B.sort((p,q)=>p.y-q.y);
+  const blob=(col,dx,dy,k,filter)=>{g.fillStyle=col;g.beginPath();for(const b of B){if(filter&&!filter(b))continue;g.moveTo(b.x+dx+b.r*k,b.y+dy);g.arc(b.x+dx,b.y+dy,b.r*k,0,7)}g.fill()};
+  blob(pal.l0,3,5,1.08);blob(pal.l1,0,0,1);
+  blob(pal.l2,-4,-5,.58,b=>b.x<T.cx+T.rx*.25&&b.y<T.cy+T.ry*.2);
+  for(let i=0;i<60;i++){const b=B[Math.floor(r()*B.length)],a=r()*7,d=r()*b.r*.9;g.fillStyle=r()<.5?pal.l0:pal.l2;g.globalAlpha=.55;g.beginPath();g.arc(b.x+Math.cos(a)*d,b.y+Math.sin(a)*d,1.4+r()*2.2,0,7);g.fill()}
+  g.globalAlpha=1;return c;
+}
+function treeSprites(night){
+  const key=night?'night':'day';if(TREE_SPR[key])return TREE_SPR[key];
+  const out=[];TREE_TYPES.forEach((T,ti)=>{for(const paint of[false,true])out.push({c:makeTree(T,night?T.night:T.day,ti*97+(paint?13:5),paint,night),T})});
+  return TREE_SPR[key]=out;
+}
+const hsh=i=>{let h=Math.imul(i^0x9e3779b9,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);return(h^h>>>16)>>>0};
+function tree(z,id,side,n){
+  const h=hsh(id),spr=treeSprites(n)[h%6];if(!spr||!spr.c)return;
+  const y=yAt(z),s=y-hy,ht=s*spr.T.h*(.85+((h>>>8)%100)/330),sc=ht/260,w=200*sc;
+  const x=side>0?cx(y)+hw(y)*1.25+w*.38:cx(y)-hw(y)-s*1.8-w*.5;
+  if(x+w/2<-10||x-w/2>W+10)return;
+  ctx.save();ctx.translate(x,y);if((h>>>5)&1)ctx.scale(-1,1);ctx.drawImage(spr.c,-w/2,-250*sc,w,260*sc);ctx.restore();
+}
+function shrub(z,id,P){const y=yAt(z),s=y-hy,x=cx(y)-hw(y)*1.32,h=hsh(id),k=.8+(h%40)/100;
+  ctx.fillStyle=P.shrubD;ctx.beginPath();ctx.ellipse(x+s*.03,y-s*.04,s*.2*k,s*.08*k,0,0,7);ctx.fill();
+  ctx.fillStyle=P.shrub;ctx.beginPath();ctx.ellipse(x-s*.05*k,y-s*.07*k,s*.11*k,s*.07*k,0,0,7);ctx.ellipse(x+s*.07*k,y-s*.06*k,s*.1*k,s*.06*k,0,0,7);ctx.fill()}
+function vehicle(z,lane,onc,n,col){const y=yAt(z),w=hw(y)*.6,h=w*(onc?.95:.7),x=cx(y)+hw(y)*lane-w/2;
+  ctx.fillStyle='#16181c';ctx.fillRect(x+w*.08,y-h*.12,w*.18,h*.12);ctx.fillRect(x+w*.74,y-h*.12,w*.18,h*.12);
+  ctx.fillStyle=col||(onc?'#e0a530':'#3d6fd1');ctx.fillRect(x,y-h,w,h*.9);ctx.fillRect(x+w*.14,y-h*1.32,w*.72,h*.36);
+  ctx.fillStyle='rgba(20,30,45,.6)';ctx.fillRect(x+w*.2,y-h*1.26,w*.6,h*.26);
+  ctx.fillStyle=onc?(n?'#fff8d0':'#f3f1e4'):'#ff3b30';ctx.fillRect(x+w*.06,y-h*.55,w*.16,h*.12);ctx.fillRect(x+w*.78,y-h*.55,w*.16,h*.12)}
+/* a scooter rider seen from behind (Rush hour traffic) */
+function twoW(z,lane,n){const y=yAt(z),w=hw(y)*.16,x=cx(y)+hw(y)*lane;
+  ctx.fillStyle='#16181c';ctx.fillRect(x-w*.13,y-w*.6,w*.26,w*.6);
+  ctx.fillStyle=n?'#2a313b':'#39444f';ctx.beginPath();ctx.ellipse(x,y-w*.78,w*.4,w*.3,0,0,7);ctx.fill();
+  ctx.fillStyle='#ff3b30';ctx.fillRect(x-w*.15,y-w*.86,w*.3,w*.11);
+  ctx.fillStyle=n?'#3d5272':'#5a7fb5';ctx.beginPath();ctx.ellipse(x,y-w*1.45,w*.36,w*.5,0,0,7);ctx.fill();
+  ctx.fillStyle=n?'#9a9da2':'#e9e9e6';ctx.beginPath();ctx.arc(x,y-w*2.05,w*.27,0,7);ctx.fill()}
+function drawSign(z,img,n){const y=yAt(z),s=(y-hy)*1.6,x=cx(y)-hw(y)-s*.55,c=y-s*1.15;
+  ctx.fillStyle=n?'#80858e':'#9aa0a8';ctx.fillRect(x-s*.03,c,s*.06,y-c);
+  if(img&&img.complete&&img.naturalWidth)ctx.drawImage(img,x-s/2,c-s/2,s,s)}
+function dial(dx,dy,r,speed){ctx.fillStyle='#2b2f36';ctx.beginPath();ctx.arc(dx,dy,r,Math.PI,0);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=RED;ctx.lineWidth=H*.011;ctx.beginPath();ctx.arc(dx,dy,r*.78,Math.PI,Math.PI+Math.PI*Math.min(1,speed/25));ctx.stroke();
+  ctx.fillStyle='#fff';ctx.font=`600 ${Math.round(H*.036)}px Hind, sans-serif`;ctx.textAlign='center';ctx.fillText(Math.round(speed*3.6),dx,dy-r*.12)}
+/* the rider's own two-wheeler: only the bottom strip of the view; signs are never covered */
+function bars(P,speed,night){
+  const col=night?shade(RIDE.hex,-.45):RIDE.hex,dark=P.bar;ctx.lineCap='round';
+  if(RIDE.type==='motorcycle'){
+    const tg=ctx.createLinearGradient(W*.3,0,W*.7,0);tg.addColorStop(0,shade(col.startsWith('#')?col:RIDE.hex,night?-.6:-.3));tg.addColorStop(.42,col);tg.addColorStop(.58,night?col:shade(RIDE.hex,.3));tg.addColorStop(1,shade(RIDE.hex,night?-.65:-.35));
+    ctx.fillStyle=tg;ctx.beginPath();ctx.ellipse(W*.5,H*1.075,W*.2,H*.16,0,Math.PI,0);ctx.fill();
+    if(!night){ctx.fillStyle='rgba(255,255,255,.35)';ctx.beginPath();ctx.ellipse(W*.43,H*.975,W*.055,H*.016,-.25,0,7);ctx.fill()}
+    ctx.strokeStyle=dark;ctx.lineWidth=H*.03;ctx.beginPath();ctx.moveTo(W*.05,H*.95);ctx.quadraticCurveTo(W*.5,H*.835,W*.95,H*.95);ctx.stroke();
+    ctx.lineWidth=H*.065;ctx.beginPath();ctx.moveTo(0,H*.975);ctx.lineTo(W*.11,H*.935);ctx.moveTo(W*.89,H*.935);ctx.lineTo(W,H*.975);ctx.stroke();
+    dial(W*.5,H*.905,H*.065,speed);
+  }else{
+    ctx.strokeStyle=dark;ctx.lineWidth=H*.06;ctx.beginPath();ctx.moveTo(0,H*.99);ctx.lineTo(W*.13,H*.958);ctx.moveTo(W*.87,H*.958);ctx.lineTo(W,H*.99);ctx.stroke();
+    const g=ctx.createLinearGradient(0,H*.85,0,H);g.addColorStop(0,shade(RIDE.hex,night?-.35:.18));g.addColorStop(1,shade(RIDE.hex,night?-.6:-.28));ctx.fillStyle=g;
+    ctx.beginPath();ctx.moveTo(W*.1,H*1.01);ctx.quadraticCurveTo(W*.12,H*.935,W*.3,H*.905);ctx.quadraticCurveTo(W*.5,H*.85,W*.7,H*.905);ctx.quadraticCurveTo(W*.88,H*.935,W*.9,H*1.01);ctx.closePath();ctx.fill();
+    ctx.strokeStyle=night?'rgba(255,255,255,.12)':shade(RIDE.hex,.45);ctx.lineWidth=H*.007;ctx.beginPath();ctx.moveTo(W*.3,H*.91);ctx.quadraticCurveTo(W*.5,H*.862,W*.7,H*.91);ctx.stroke();
+    dial(W*.5,H*.958,H*.058,speed);
+  }
+}
+let dist=0,speedNow=9,clock=0;
+/* ---------- road markings on the canvas road (Level 10). u = across the road (-1 left edge, 0 centre, 1 right edge), z = distance ahead in metres ---------- */
+const curMark=()=>{const L=LV[G.level];return L&&G.trial&&G.trial.s.mk&&['trial','lock','fb','paused','conseq'].includes(G.mode)?G.trial.s:null};
+const gp=(u,z)=>{const y=yAt(z);return [cx(y)+hw(y)*u,y]};
+function gpoly(pts,col){ctx.fillStyle=col;ctx.beginPath();pts.forEach(([u,z],i)=>{const [x,y]=gp(u,z);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.fill()}
+const band=(u0,u1,z0,z1,col)=>{if(z1<1.05)return;gpoly([[u0,Math.max(1.05,z0)],[u1,Math.max(1.05,z0)],[u1,z1],[u0,z1]],col)};
+const MKW=.021,MKFAR=170;
+function mkSolid(u,col){band(u-MKW,u+MKW,1.05,MKFAR,col)}
+function mkDashed(u,col,from,to){const off=dist%7.5;for(let k=0;k<24;k++){const z1=k*7.5+7.5-off;if(z1<1.3)continue;const z2=z1+3;if(from!==undefined&&(z2<from||z1>to))continue;band(u-MKW,u+MKW,from!==undefined?Math.max(z1,from):z1,to!==undefined?Math.min(z2,to):z2,col)}}
+function gline(u0,z0,u1,z1,col,wm){ctx.strokeStyle=col;for(let i=0;i<8;i++){const a=i/8,b=(i+1)/8,[x0,y0]=gp(u0+(u1-u0)*a,z0+(z1-z0)*a),[x1,y1]=gp(u0+(u1-u0)*b,z0+(z1-z0)*b);ctx.lineWidth=Math.max(.8,hw((y0+y1)/2)*wm);ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke()}}
+const YEL='#f2c200';
+/* flat paint on the road, drawn before trees and vehicles */
+function markGround(M,P){
+  const Z=G.signZ,W_=P.line;
+  switch(M.mk){
+    case 'broken':mkDashed(0,W_);break;
+    case 'solid':mkSolid(0,W_);break;
+    case 'double':mkSolid(-.05,W_);mkSolid(.05,W_);break;
+    case 'comboBroken':mkDashed(-.05,W_);mkSolid(.05,W_);break;
+    case 'comboSolid':mkSolid(-.05,W_);mkDashed(.05,W_);break;
+    case 'stop':{
+      band(-.97,-.02,Z,Z+.35,W_);
+      band(-6,6,Z+5.6,Z+13,P.road);gpoly([[-6,Z+9.2],[6,Z+9.2],[6,Z+9.35],[-6,Z+9.35]],'rgba(255,255,255,.7)');
+      for(let u=-.95;u<.95;u+=.286)band(u,u+.143,Z+1.3,Z+4.3,W_);
+      break;}
+    case 'hatch':{
+      mkDashed(0,W_,1,Z);
+      const A=Z,B=Z+11;
+      ctx.save();ctx.beginPath();[[0,A],[.4,B],[-.16,B]].forEach(([u,z],i)=>{const [x,y]=gp(u,z);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.clip();
+      for(let k=0;k<12;k++){const z=A+k*1.1;gline(-.25,z,.5,z+2.2,W_,.03)}
+      ctx.restore();
+      gline(0,A,.4,B,W_,.04);gline(0,A,-.16,B,W_,.04);
+      gpoly([[-.16,B],[.4,B],[.4,B+40],[-.16,B+40]],P.shrub);band(-.18,-.14,B,B+40,'#e8e8e8');band(.38,.42,B,B+40,'#e8e8e8');
+      break;}
+    case 'box':{
+      mkDashed(0,W_,1,Z-.5);
+      band(-6,6,Z,Z+9,P.road);
+      ctx.save();ctx.beginPath();[[-1,Z],[1,Z],[1,Z+9],[-1,Z+9]].forEach(([u,z],i)=>{const [x,y]=gp(u,z);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.clip();
+      for(let c=-14;c<=14;c++){const u0=-1+c*.25;gline(u0,Z,u0+9/3.5,Z+9,YEL,.025);gline(u0,Z,u0-9/3.5,Z+9,YEL,.025)}
+      ctx.restore();
+      gline(-1,Z,1,Z,YEL,.045);gline(-1,Z+9,1,Z+9,YEL,.045);gline(-1,Z,-1,Z+9,YEL,.045);gline(1,Z,1,Z+9,YEL,.045);
+      mkDashed(0,W_,Z+9.5,MKFAR);break;}
+  }
+}
+function truck(z,lane,n){const y=yAt(z),w=hw(y)*.62,h=w*1.08,x=cx(y)+hw(y)*lane-w/2;
+  ctx.fillStyle='#16181c';ctx.fillRect(x+w*.06,y-h*.1,w*.2,h*.1);ctx.fillRect(x+w*.74,y-h*.1,w*.2,h*.1);
+  ctx.fillStyle=n?'#7a4a1c':'#c8752a';ctx.fillRect(x,y-h,w,h*.9);
+  ctx.fillStyle=n?'#41502f':'#6f8a4c';ctx.fillRect(x+w*.03,y-h*1.04,w*.94,h*.56);
+  ctx.fillStyle='#2b2b2b';ctx.fillRect(x,y-h*.22,w,h*.08);
+  ctx.fillStyle='#ff3b30';ctx.fillRect(x+w*.05,y-h*.38,w*.12,h*.1);ctx.fillRect(x+w*.83,y-h*.38,w*.12,h*.1)}
+function sideCar(u,z,col){const [x,y]=gp(u,z),m=hw(y)/3.5,L=4.2*m,h=1.45*m;
+  ctx.fillStyle='#16181c';for(const k of [-.3,.3]){ctx.beginPath();ctx.arc(x+L*k,y-h*.14,h*.2,0,7);ctx.fill()}
+  ctx.fillStyle=col;ctx.fillRect(x-L/2,y-h*.75,L,h*.55);ctx.fillRect(x-L*.28,y-h*1.02,L*.56,h*.32);
+  ctx.fillStyle='rgba(20,30,45,.6)';ctx.fillRect(x-L*.24,y-h*.97,L*.48,h*.2)}
+function signalPost(z,lit,n,k=1){const y=yAt(z),s=(y-hy)*1.6*k,x=cx(y)-hw(y)*1.07,top=y-s*1.3;
+  ctx.fillStyle=n?'#80858e':'#5c626a';ctx.fillRect(x-s*.025,top,s*.05,y-top);
+  const bw=s*.2,bh=s*.54;ctx.fillStyle='#1d1f23';ctx.fillRect(x-bw/2,top-bh*.15,bw,bh);
+  ['#ff3b30','#ffb300','#2ecc40'].forEach((c,i)=>{ctx.fillStyle=i===lit?c:'#3a3d43';ctx.beginPath();ctx.arc(x,top-bh*.15+bh*(.18+i*.32),bw*.3,0,7);ctx.fill()})}
+/* vehicles, posts and cross traffic, depth-sorted with the trees */
+function markObjs(M,obj,n){
+  const Z=G.signZ;
+  const tz=11+1.5*Math.sin(clock*.45);
+  if(M.ahead==='truck')obj.push({z:tz,d:()=>truck(tz,-.56,n)});
+  if(M.mk==='hatch')for(const z of [6.5,10,14])obj.push({z,d:()=>vehicle(z,-.6,false,n)});
+  if(M.mk==='stop'&&Z>1.5){obj.push({z:Z+4.6,d:()=>signalPost(Z+4.6,0,n)});const u=((clock*.55)%6)-3,u2=3-((clock*.42+1.7)%6);obj.push({z:Z+7.4,d:()=>sideCar(u2,Z+7.4,'#e0a530')});obj.push({z:Z+11,d:()=>sideCar(u,Z+11,'#3d6fd1')})}
+  if(M.mk==='box'&&Z>1.5){obj.push({z:Z-.4,d:()=>signalPost(Z-.4,2,n,.6)});for(const d of [10.5,16])obj.push({z:Z+d,d:()=>vehicle(Z+d,-.52,false,n)})}
+}
+/* ---------- night sky, rain and fog: textures are drawn once and cached, then moved each frame ---------- */
+const WX={},uh=i=>hsh(i)>>>0;
+function cached(key,w,h,paint){const k=Math.round(w)+'x'+Math.round(h)+'@'+dpr;if(WX[key]&&WX[key].k===k)return WX[key].c;
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w*dpr));c.height=Math.max(1,Math.ceil(h*dpr));const g=c.getContext('2d');g.scale(dpr,dpr);paint(g,w,h);WX[key]={k,c};return c}
+function nightSky(full){
+  const st=cached('stars',W,hy,(g,w,h)=>{const r=rng(7919);
+    const mb=g.createLinearGradient(w*.1,0,w*.9,h);mb.addColorStop(0,'rgba(160,170,230,0)');mb.addColorStop(.48,'rgba(170,175,230,.07)');mb.addColorStop(.56,'rgba(190,185,230,.09)');mb.addColorStop(1,'rgba(160,170,230,0)');g.fillStyle=mb;g.fillRect(0,0,w,h);
+    const n=Math.round(w*h/240);
+    for(let i=0;i<n;i++){const x=r()*w,y=Math.pow(r(),1.3)*h*.97,big=r()<.06,rad=big?.75+r()*.6:.28+r()*.42,a=(big?.9:.3+r()*.55)*(1-.6*y/h),t=r(),col=t<.14?'190,210,255':t<.24?'255,228,196':'255,255,255';
+      if(big){const gl=g.createRadialGradient(x,y,0,x,y,rad*4.5);gl.addColorStop(0,`rgba(${col},${a*.45})`);gl.addColorStop(1,`rgba(${col},0)`);g.fillStyle=gl;g.fillRect(x-rad*5,y-rad*5,rad*10,rad*10)}
+      g.fillStyle=`rgba(${col},${a})`;g.beginPath();g.arc(x,y,rad,0,7);g.fill()}});
+  ctx.drawImage(st,0,0,W,hy);
+  const r=rng(31);for(let i=0;i<16;i++){const x=r()*W,y=Math.pow(r(),1.4)*hy*.85,ph=r()*6.28,sp=1.4+r()*2.6,a=.25+.6*(.5+.5*Math.sin(clock*sp+ph));ctx.fillStyle=`rgba(255,255,255,${a})`;ctx.beginPath();ctx.arc(x,y,.8,0,7);ctx.fill()}
+  const mr=Math.max(6,H*.034),mx=W*.79,my=hy*.3;
+  const gl=ctx.createRadialGradient(mx,my,mr*.9,mx,my,mr*5.5);gl.addColorStop(0,'rgba(215,222,255,.2)');gl.addColorStop(1,'rgba(215,222,255,0)');ctx.fillStyle=gl;ctx.fillRect(mx-mr*6,my-mr*6,mr*12,mr*12);
+  const moon=cached('moon',mr*2+4,mr*2+4,(g,w)=>{const c=w/2,R=mr;g.fillStyle='#efede3';g.beginPath();g.arc(c,c,R,0,7);g.fill();
+    g.fillStyle='rgba(185,182,168,.5)';for(const [dx,dy,rr] of [[-.35,-.15,.24],[.1,.35,.15],[-.1,-.45,.11],[-.45,.3,.1]]){g.beginPath();g.arc(c+dx*R,c+dy*R,rr*R,0,7);g.fill()}
+    g.globalCompositeOperation='destination-out';g.beginPath();g.arc(c+R*.62,c-R*.18,R*1.02,0,7);g.fill()});
+  ctx.drawImage(moon,mx-mr-2,my-mr-2,mr*2+4,mr*2+4);
+  if(full){const hg=ctx.createLinearGradient(0,hy-H*.13,0,hy);hg.addColorStop(0,'rgba(255,150,80,0)');hg.addColorStop(1,'rgba(255,150,80,.17)');ctx.fillStyle=hg;ctx.fillRect(0,hy-H*.13,W,H*.13)}
+}
+function headBeam(full){const a=full?.2:.12,y0=yAt(24),g=ctx.createLinearGradient(0,H,0,y0);g.addColorStop(0,`rgba(255,240,200,${a})`);g.addColorStop(.65,`rgba(255,240,200,${a*.45})`);g.addColorStop(1,'rgba(255,240,200,0)');
+  ctx.fillStyle=g;ctx.beginPath();[[-.97,1.1],[.3,1.1],[.03,24],[-.64,24]].forEach(([u,z],i)=>{const [x,y]=gp(u,z);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.closePath();ctx.fill()}
+function cloudLayer(key,seed,w,h,col,blobs){return cached(key,w,h,(g)=>{const r=rng(seed);for(let i=0;i<blobs;i++){const x=r()*w,y=h*(.3+r()*.45),rx=w*(.06+r()*.09),ry=h*(.18+r()*.22);
+  for(const ox of [-w,0,w]){const gr=g.createRadialGradient(x+ox,y,0,x+ox,y,rx);gr.addColorStop(0,`rgba(${col},.55)`);gr.addColorStop(.6,`rgba(${col},.28)`);gr.addColorStop(1,`rgba(${col},0)`);g.fillStyle=gr;g.save();g.translate(x+ox,y);g.scale(1,ry/rx);g.translate(-(x+ox),-y);g.beginPath();g.arc(x+ox,y,rx,0,7);g.fill();g.restore()}}})}
+function rainClouds(){
+  for(const [key,seed,col,yy,hh,sp,bl] of [['cl1',11,'92,99,108',-.05,.75,5,16],['cl2',23,'62,68,77',.25,.65,9,14]]){
+    const tw=W*1.6,th=hy*hh,c=cloudLayer(key,seed,tw,th,col,bl),ox=-((clock*sp)%tw);
+    ctx.drawImage(c,ox,hy*yy,tw,th);ctx.drawImage(c,ox+tw,hy*yy,tw,th)}
+  const mg=ctx.createLinearGradient(0,hy-H*.1,0,hy);mg.addColorStop(0,'rgba(150,158,168,0)');mg.addColorStop(1,'rgba(150,158,168,.45)');ctx.fillStyle=mg;ctx.fillRect(0,hy-H*.1,W,H*.1)
+}
+function wetRoad(){
+  const sh=ctx.createLinearGradient(0,hy,0,hy+span*.6);sh.addColorStop(0,'rgba(178,188,198,.32)');sh.addColorStop(1,'rgba(178,188,198,0)');quad(1,sh);
+  ctx.lineWidth=.8;
+  for(let i=0;i<26;i++){const T=.42+(i%5)*.07,ph=(clock+i*.37)/T,cyc=Math.floor(ph),t=ph-cyc,h1=uh(i*131+cyc*7919),u=((h1%1000)/1000)*1.9-.95,z=1.6+((h1>>>10)%1000)/1000*12,[x,y]=gp(u,z),rx=hw(y)*.035*(.3+t);
+    ctx.strokeStyle=`rgba(222,230,238,${.55*(1-t)})`;ctx.beginPath();ctx.ellipse(x,y,rx,rx*.28,0,0,7);ctx.stroke()}
+}
+function rainFront(){
+  for(const [cnt,len,a,lw,sp] of [[90,7,.2,.7,1.3],[60,14,.3,1,1.75],[22,28,.4,1.5,2.5]]){ctx.strokeStyle=`rgba(222,230,240,${a})`;ctx.lineWidth=lw;ctx.beginPath();
+    for(let i=0;i<cnt;i++){const h1=uh(i*7+len*1000),x0=(h1%1000)/1000*(W+60),y0=((h1>>>10)%1000)/1000*(H+len),y=(y0+clock*H*sp)%(H+len)-len,x=((x0-clock*W*.12*sp)%(W+60)+(W+60))%(W+60)-30;ctx.moveTo(x,y);ctx.lineTo(x-len*.22,y+len)}ctx.stroke()}
+  for(let i=0;i<13;i++){const h1=uh(i*977+3),r=2.4+(h1%70)/10,sl=(h1>>>7)%3===0?.05+((h1>>>9)%10)/100:0,x=((h1>>>3)%1000)/1000*W,y0=((h1>>>13)%1000)/1000*H*.85,y=sl?(y0+clock*H*sl)%(H*1.05)-r:y0;
+    ctx.fillStyle='rgba(235,242,250,.12)';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(40,52,64,.3)';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(x,y,r,.15*Math.PI,1.05*Math.PI);ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.7)';ctx.beginPath();ctx.arc(x-r*.35,y-r*.35,r*.22,0,7);ctx.fill()}
+  ctx.fillStyle='rgba(190,200,212,.1)';ctx.fillRect(0,0,W,H)
+}
+let FOGT=null;
+function fogTex(){if(FOGT)return FOGT;const w=256,h=96,c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),im=g.createImageData(w,h),r=rng(4242);
+  const mk=(gx,gy)=>{const a=[];for(let j=0;j<=gy;j++){a.push([]);for(let i=0;i<gx;i++)a[j].push(r())}return a};
+  const sm=t=>t*t*(3-2*t),G1=mk(6,3),G2=mk(14,6);
+  const vn=(gr,gx,gy,x,y)=>{const fx=x/w*gx,fy=y/h*gy,i0=Math.floor(fx),j0=Math.min(gy-1,Math.floor(fy)),tx=sm(fx-i0),ty=sm(fy-j0),a=gr[j0][i0%gx],b=gr[j0][(i0+1)%gx],c2=gr[j0+1][i0%gx],d=gr[j0+1][(i0+1)%gx];return (a*(1-tx)+b*tx)*(1-ty)+(c2*(1-tx)+d*tx)*ty};
+  for(let y=0;y<h;y++){const prof=Math.pow(Math.sin(Math.PI*y/h),.9);for(let x=0;x<w;x++){const v=.65*vn(G1,6,3,x,y)+.35*vn(G2,14,6,x,y),al=Math.max(0,Math.min(1,(v-.3)*1.9))*prof,p=(y*w+x)*4;im.data[p]=236;im.data[p+1]=239;im.data[p+2]=241;im.data[p+3]=Math.round(al*255)}}
+  g.putImageData(im,0,0);FOGT=c;return c}
+function fogSun(){const x=W*.7,y=hy*.45,R=H*.2,g=ctx.createRadialGradient(x,y,0,x,y,R);g.addColorStop(0,'rgba(255,255,248,.6)');g.addColorStop(.18,'rgba(255,255,248,.35)');g.addColorStop(1,'rgba(255,255,248,0)');ctx.fillStyle=g;ctx.fillRect(x-R,y-R,R*2,R*2);
+  ctx.fillStyle='rgba(255,255,250,.55)';ctx.beginPath();ctx.arc(x,y,H*.033,0,7);ctx.fill()}
+function fogBanks(){const t=fogTex();
+  for(const [y0,hh,a,sp,sc] of [[hy-H*.1,span*.42,.75,5,1.9],[hy+span*.1,span*.42,.42,9,1.5],[hy+span*.42,span*.5,.15,14,1.3]]){
+    const tw=W*sc,ox=-((clock*sp)%tw);ctx.globalAlpha=a;ctx.drawImage(t,ox,y0,tw,hh);ctx.drawImage(t,ox+tw,y0,tw,hh)}
+  ctx.globalAlpha=1;ctx.fillStyle='rgba(226,230,233,.14)';ctx.fillRect(0,0,W,H)
+}
+function draw(){
+  const cond=sceneCond(),n=cond==='night'||(cond==='theme'&&isDark()),P=cond==='night'?NIGHT:cond==='rain'?RAIN:cond==='fog'?FOG:n?NIGHT:DAY,HZ=HAZE[cond]||null;ctx.setTransform(dpr,0,0,dpr,0,0);
+  hy=H*.42;span=H-hy;f=span*2;
+  const g=ctx.createLinearGradient(0,0,0,hy);g.addColorStop(0,P.sky0);g.addColorStop(1,P.sky1);ctx.fillStyle=g;ctx.fillRect(0,0,W,hy+1);
+  if(n)nightSky(cond==='night');
+  else if(cond==='rain')rainClouds();
+  else if(cond==='fog')fogSun();
+  else{ctx.fillStyle='rgba(255,247,214,.95)';ctx.beginPath();ctx.arc(W*.8,hy*.36,H*.05,0,7);ctx.fill()}
+  ctx.fillStyle=P.hill;ctx.beginPath();ctx.moveTo(0,hy);for(let i=0;i<=24;i++)ctx.lineTo(i/24*W,hy-H*(.035+.025*Math.sin(i*.9+1.3)+.012*Math.sin(i*2.3)));ctx.lineTo(W,hy);ctx.fill();
+  ctx.fillStyle=P.ground;ctx.fillRect(0,hy,W,span);
+  quad(1.22,P.shoulder);quad(1,P.road);edge(-1,P.line);edge(1,P.line);
+  if(HZ){const gr=ctx.createLinearGradient(0,hy,0,H);for(const z of [90,40,25,16,11,8,6,4.5,3.4,2])gr.addColorStop(Math.min(1,Math.max(0,(yAt(z)-hy)/span)),`rgba(${HZ.c},${HZ.f(z)})`);ctx.fillStyle=gr;ctx.fillRect(0,hy,W,span)}
+  const MK=curMark();
+  if(MK)markGround(MK,P);else{ctx.fillStyle=P.line;const off=dist%9;
+  for(let k=0;k<16;k++){const z1=k*9+9-off;if(z1<1.3)continue;const z2=z1+3.2,y1=yAt(z1),y2=yAt(z2),w1=hw(y1)*.022,w2=hw(y2)*.022;ctx.beginPath();ctx.moveTo(cx(y1)-w1,y1);ctx.lineTo(cx(y1)+w1,y1);ctx.lineTo(cx(y2)+w2,y2);ctx.lineTo(cx(y2)-w2,y2);ctx.fill()}}
+  if(cond==='rain')wetRoad();
+  if(n)headBeam(cond==='night');
+  const obj=[];
+  const b12=Math.floor(dist/12),b17=Math.floor(dist/17),b7=Math.floor(dist/7);
+  for(let k=0;k<11;k++){const z=k*12+14-dist%12,id=k+b12;if(hsh(id+77)%7===0)continue;obj.push({z,d:()=>tree(z,id,1,n)})}
+  for(let k=0;k<9;k++){const z=k*17+19-dist%17,id=k+b17+5000;if(hsh(id+31)%4===0)continue;obj.push({z,d:()=>tree(z,id,-1,n)})}
+  for(let k=0;k<16;k++){const z=k*7+9-dist%7,id=k+b7+9000;obj.push({z,d:()=>shrub(z,id,P)})}
+  const traffic=(G.mode==='trial'||G.mode==='lock')&&LV[G.level].traffic;
+  if(traffic){obj.push({z:aheadZ,d:()=>vehicle(aheadZ,-.5,false,n)});
+    const tz=30+6*Math.sin(clock*.23+1),bz=8.5+2.5*Math.sin(clock*.61+2);obj.push({z:tz,d:()=>truck(tz,-.42,n)});obj.push({z:bz,d:()=>twoW(bz,-.8,n)});
+    for(const [z,col] of [[oncZ,'#e0a530'],[oncZ2,'#d9dde2'],[oncZ3,'#8e44ad']])if(z>1.8)obj.push({z,d:()=>vehicle(z,.5,true,n,col)})}
+  if(MK)markObjs(MK,obj,n);
+  else if(G.signZ>1.5){const z=G.signZ,im=G.signImg;obj.push({z,d:()=>drawSign(z,im,n)})}
+  obj.sort((a,b)=>b.z-a.z).forEach(o=>{ctx.globalAlpha=HZ?1-HZ.f(o.z):1;o.d()});ctx.globalAlpha=1;
+  if(n){const r=ctx.createRadialGradient(W*.52,H,0,W*.52,H,H*.8),a=cond==='night'?.3:.22;r.addColorStop(0,`rgba(255,238,190,${a})`);r.addColorStop(1,'rgba(255,238,190,0)');ctx.fillStyle=r;ctx.fillRect(0,hy,W,span)}
+  if(cond==='rain')rainFront();
+  if(cond==='fog')fogBanks();
+  bars(P,speedNow,n);
+}
+function target(){return G.mode==='paused'||G.mode==='conseq'?3:G.mode==='trial'?LV[G.level].speed:G.mode==='lock'?LV[G.level].speed*.6:G.mode==='fb'?3:8}
+function update(now,dt){
+  if(['idle','res','data','consent','done','album','card'].includes(G.mode)){G.signZ-=speedNow*dt*1.1;if(!(G.signZ>2.2)){G.signZ=70;idleSign=(idleSign+1)%SIGNS.length;G.signImg=IMG[idleSign]}}
+  else if(G.mode==='trial'){
+    const L=LV[G.level],T=G.trial,e=now-T.tStart;
+    if(L.task==='which'||L.task==='scenario'){G.signZ=0;if(!T.shown)showOpts()}
+    else if(L.mode==='static'){G.signZ=5.2;if(!T.shown)showOpts()}
+    else if(e<L.approachMs)G.signZ=L.zStart+(L.zReady-L.zStart)*(e/L.approachMs);
+    else{if(!T.shown)showOpts();G.signZ=L.zReady+(L.zEnd-L.zReady)*Math.min(1,(now-T.t0)/(L.passMs||L.limit))}
+    if(L.limit&&T.shown&&!T.done){const left=1-(now-T.t0)/L.limit;setTimer(left);if(left<=0)answer(-1)}
+  }
+  aheadZ=15+4*Math.sin(clock*.5);oncZ-=(speedNow+14)*dt;if(oncZ<1.6)oncZ=80;oncZ2-=(speedNow+11)*dt;if(oncZ2<1.6)oncZ2=80;oncZ3-=(speedNow+16)*dt;if(oncZ3<1.6)oncZ3=80;
+}
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;clock+=dt;
+  speedNow+=(target()-speedNow)*Math.min(1,dt*2.5);dist+=speedNow*dt;
+  update(performance.now(),dt);if(W>0&&H>0)draw();requestAnimationFrame(frame)}
+if(syncOn()){$('#cSync').hidden=false;document.querySelector('[data-i18n="smallPrint"]').setAttribute('data-i18n','smallSync')}
+function applyRes(){$('#toData').style.display=RES_UI?'':'none';if(!RES_UI&&G.mode==='data')home()}
+document.addEventListener('keydown',e=>{
+  if(!e.shiftKey||e.code!=='KeyR'||!(e.ctrlKey||e.metaKey||e.altKey))return;
+  e.preventDefault();RES_UI=!RES_UI;applyRes();toast(RES_UI?'Researcher data: on':'Researcher data: off');
+});
+applyRes();
+if(!store.set('rtr_probe',1))$('#storeWarn').hidden=false;
+applyLang();requestAnimationFrame(frame);
+caps();window.addEventListener('load',caps);
+}
+</script>
+</body>
+</html>
